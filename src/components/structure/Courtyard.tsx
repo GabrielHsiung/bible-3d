@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { linen, smat, withSway, woven } from '../../materials'
@@ -8,6 +8,7 @@ import { mergeParts, ropeParts, trs, type Part } from './merge'
 import { useCurtainFade, useDispose, useSwayClock, type M } from './hooks'
 import { CourtFloor } from './CourtFloor'
 import { CourtProps } from './CourtProps'
+import { clothFeel, makeCurtain, registerCurtain } from '../interact/cloth'
 
 /**
  * 院子（出 27:9-19；38:9-20）
@@ -211,8 +212,11 @@ export function Courtyard({ m }: { m: M }) {
     }
   }, [m, clothH])
 
-  const linenM = useMemo(() => linen(0.15), [])
-  const gate = useMemo(() => withSway(woven('gate', [m(20), clothH]), 0.025), [m, clothH])
+  // 布的手感（interact/cloth.ts）：帷子隨陣風鼓動、被人推開；門簾被穿過時頂起再擺回
+  const linenM = useMemo(() => clothFeel(linen(0.15), { wind: 0.07, push: 0.22 }), [])
+  const gateCurtain = useMemo(() => makeCurtain(m(50) + CO + 0.035, 0, 1, 0, m(10), clothH), [m, clothH])
+  const gate = useMemo(() => clothFeel(withSway(woven('gate', [m(20), clothH]), 0.025), { wind: 0.06, push: 0.25, curtain: gateCurtain }), [m, clothH, gateCurtain])
+  useEffect(() => registerCurtain(gateCurtain), [gateCurtain])
   useCurtainFade(gate, m(50) + 0.2, m(10))
   useDispose(wood, bronze, silver, ropes, pegs, ...Object.values(sheets))
 

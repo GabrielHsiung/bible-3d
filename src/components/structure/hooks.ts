@@ -9,8 +9,10 @@ export type M = (n: number) => number
 /** 相機和玩家分在門簾兩側時，門簾變半透明，避免擋住視線 */
 export function useCurtainFade(material: THREE.MeshStandardMaterial, planeX: number, halfWidth: number) {
   useFrame(({ camera }) => {
+    if (CAM) return
     const p = input.player
-    const across = Math.sign(camera.position.x - planeX) !== Math.sign(p.x - planeX)
+    // 人正在穿過門簾（布被身體頂起）時先不要變透明，看得到布被推開
+    const across = Math.sign(camera.position.x - planeX) !== Math.sign(p.x - planeX) && Math.abs(p.x - planeX) > 0.75
     const inFront = Math.abs(p.z) < halfWidth + 1 && Math.abs(p.x - planeX) < 8
     const target = across && inFront ? 0.18 : 1
     material.transparent = true
@@ -36,7 +38,7 @@ export function useDispose(...geos: (THREE.BufferGeometry | null | undefined)[])
 }
 
 /**
- * 檢查用：網址加 `?cam=x,y,z,tx,ty,tz`（公尺）時，相機固定在該位置看向目標，
+ * 檢查用（有設定時門簾也不會變透明）：網址加 `?cam=x,y,z,tx,ty,tz`（公尺）時，相機固定在該位置看向目標，
  * 方便無頭瀏覽器截圖（例如抬頭看聖所的天花板）。一般遊玩不受影響。
  */
 const CAM = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('cam') : null
