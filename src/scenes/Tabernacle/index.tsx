@@ -12,6 +12,7 @@ import { Tabernacle } from '../../components/Tabernacle'
 import { Camp, Ground, Lights } from '../../components/World'
 import { Player } from '../../components/Player'
 import { NPCs } from '../../components/NPCs'
+import { Interact } from '../../components/interact'
 import { HUD } from '../../components/HUD'
 import { EnvProbes, Effects, PathTrace } from '../../components/Render'
 import { Atmosphere } from '../../experience/Atmosphere'
@@ -137,6 +138,8 @@ export default function TabernacleScene({ mode, paused, background, onReady }: S
             <Player C={C} />
           </Physics>
           <NPCs key={'npc' + cubit} C={C} />
+          {/* 物理互動手感：草、布、腳印、揚塵、羊（要在 NPCs 後面） */}
+          <Interact key={'feel' + cubit} C={C} />
           <EnvProbes key={'env' + cubit} C={C} />
           {!NO_FX && <Atmosphere C={C} />}
           <AudioDriver C={C} />

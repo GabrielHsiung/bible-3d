@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { boards, ceiling, floor, goatHair, hide, ramSkin, smat, withSway, woven } from '../../materials'
@@ -6,6 +6,7 @@ import { mulberry } from '../../rng'
 import { coverLayer, hangingSheet, noise1 } from './drape'
 import { mergeParts, ropeParts, trs, type Part } from './merge'
 import { floorGrid, vnoise2 } from './CourtFloor'
+import { clothFeel, makeCurtain, registerCurtain } from '../interact/cloth'
 import { useCurtainFade, useDebugCam, useDispose, useSwayClock, type M } from './hooks'
 
 /**
@@ -326,6 +327,8 @@ export function Tent({ m, cutaway }: { m: M; cutaway: boolean }) {
   }, [m, H, Zo, x0, XB])
 
   /* ---------- 材質 ---------- */
+  const doorCurtain = useMemo(() => makeCurtain(columns.doorRodX, 0, 1, 0, Zi, hangings.top), [columns.doorRodX, Zi, hangings.top])
+  useEffect(() => registerCurtain(doorCurtain), [doorCurtain])
   const mats = useMemo(
     () => ({
       boards: boards(len / 30),
@@ -334,10 +337,11 @@ export function Tent({ m, cutaway }: { m: M; cutaway: boolean }) {
       tachash: hide(2.2),
       ceiling: ceiling([len, 2 * Zi], len / 30),
       floor: floor(true),
-      door: withSway(woven('door', [2 * Zi, H]), 0.02),
+      // 帳幕門簾：穿過時被身體頂起、滑落再擺回（interact/cloth.ts）；門在帳幕東面，風吹得到
+      door: clothFeel(withSway(woven('door', [2 * Zi, H]), 0.02), { wind: 0.05, push: 0.25, curtain: doorCurtain }),
       veil: withSway(woven('veil', [2 * Zi, H], true), 0.01),
     }),
-    [len, Zi, H],
+    [len, Zi, H, doorCurtain],
   )
   useCurtainFade(mats.door, 0, m(5))
   useDispose(

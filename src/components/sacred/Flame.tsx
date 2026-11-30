@@ -11,6 +11,8 @@ import { rng } from './geom'
 
 /** 所有火、煙共用一個時間 uniform */
 const uTime = { value: 0 }
+/** 風把火焰吹偏的量（世界 xz，公尺／單位高度）；由 interact/ 的風場每幀寫入 */
+export const FIRE_WIND = { value: new THREE.Vector2(0, 0) }
 function useFireClock() {
   useFrame(({ clock }) => {
     uTime.value = clock.elapsedTime
@@ -35,6 +37,7 @@ float fbm(vec2 p){
 const flameVert = /* glsl */ `
 uniform float uTime;
 uniform float uSeed;
+uniform vec2 uWind;
 varying vec2 vUv;
 varying float vSeed;
 void main() {
@@ -56,6 +59,8 @@ void main() {
   toCam.y = 0.0;
   vec3 right = length(toCam) > 1e-4 ? normalize(vec3(toCam.z, 0.0, -toCam.x)) : vec3(1.0, 0.0, 0.0);
   vec3 w = c + right * position.x * sx + vec3(0.0, 1.0, 0.0) * position.y * sy;
+  // 被風吹偏：越往上偏越多（只有帳幕外面，x > 0，的火才吹得到風）
+  w.xz += uWind * position.y * position.y * sy * smoothstep(0.0, 1.0, c.x);
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
 }
 `
@@ -121,6 +126,7 @@ export function Flames({ items, blue = 0, turbulence = 1, intensity = 1, seed = 
         fragmentShader: flameFrag,
         uniforms: {
           uTime,
+          uWind: FIRE_WIND,
           uSeed: { value: seed },
           uIntensity: { value: intensity },
           uBlue: { value: blue },
