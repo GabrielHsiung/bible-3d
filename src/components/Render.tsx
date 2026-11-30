@@ -1,11 +1,12 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Bloom, BrightnessContrast, DepthOfField, EffectComposer, HueSaturation, N8AO, ToneMapping, Vignette } from '@react-three/postprocessing'
-import { ToneMappingMode, type DepthOfFieldEffect } from 'postprocessing'
+import { Bloom, DepthOfField, EffectComposer, HueSaturation, N8AO, ToneMapping, Vignette } from '@react-three/postprocessing'
+import { BlendFunction, Effect, EffectAttribute, ToneMappingMode, type DepthOfFieldEffect } from 'postprocessing'
 import { GradientEquirectTexture, WebGLPathTracer } from 'three-gpu-pathtracer'
 import * as THREE from 'three'
 import { INTERIOR } from '../materials'
 import { useStore, view } from '../store'
+import { SUN } from './World'
 
 const isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
 
@@ -63,8 +64,141 @@ export function EnvProbes({ C }: { C: number }) {
 }
 
 /**
- * 即時畫面的後製：環境光遮蔽、泛光、AgX 色調映射、調色。
- * 依品質分級：low 不做 AO、不做景深；景深只在開場與導覽時打開。
+ * 調色（在 AgX 之前，HDR 線性空間）：曝光、陰影偏冷青、亮部偏暖金，
+ * 再加一點「膠片」對比與自然飽和度，避免 AgX 的灰濛濛。
+ */
+class GradeEffect extends Effect {
+  constructor() {
+    super(
+      'GradeEffect',
+      /* glsl */ `
+      uniform float uExposure;
+      void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor){
+        vec3 c = inputColor.rgb * uExposure;
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        // 分離色調：暗部冷、亮部暖（以對數亮度分區）
+        float k = smoothstep(-3.0, 1.5, log2(max(l, 1e-4)));
+        c *= mix(vec3(0.86, 0.97, 1.12), vec3(1.07, 1.0, 0.9), k);
+        // 自然飽和度：低飽和的地方多加一點
+        float mx = max(c.r, max(c.g, c.b));
+        float mn = min(c.r, min(c.g, c.b));
+        float sat = (mx - mn) / max(mx, 1e-4);
+        c = mix(vec3(l), c, 1.0 + 0.35 * (1.0 - sat));
+        outputColor = vec4(max(c, 0.0), inputColor.a);
+      }`,
+      { uniforms: new Map([['uExposure', new THREE.Uniform(1.1)]]) },
+    )
+  }
+}
+
+/**
+ * 螢幕空間光束（god rays）：從太陽在畫面上的位置往外做徑向取樣，
+ * 只累積「看得到天空」的像素，所以帳棚、帷子、山脊會切出一道道光柱與影子。
+ */
+class SunShaftsEffect extends Effect {
+  constructor(samples: number) {
+    super(
+      'SunShaftsEffect',
+      /* glsl */ `
+      uniform vec2 uSun; uniform float uAmt; uniform float uAspect;
+      float sh_hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor){
+        if (uAmt <= 0.001) { outputColor = inputColor; return; }
+        vec2 d = uSun - uv;
+        vec2 st = d / float(SAMPLES) * 0.85;
+        vec2 c = uv + st * sh_hash(uv * 913.0);
+        float acc = 0.0, w = 1.0, tot = 0.0;
+        for (int i = 0; i < SAMPLES; i++) {
+          c += st;
+          vec2 cc = clamp(c, 0.001, 0.999);
+          float sky = step(0.99999997, readDepth(cc));
+          acc += sky * w;
+          tot += w;
+          w *= 0.96;
+        }
+        acc /= tot;
+        float r = length(d * vec2(uAspect, 1.0));
+        float fall = exp(-r * 2.2);
+        vec3 shaft = vec3(1.0, 0.74, 0.46) * acc * fall * uAmt;
+        outputColor = vec4(inputColor.rgb + shaft, inputColor.a);
+      }`,
+      {
+        attributes: EffectAttribute.DEPTH,
+        blendFunction: BlendFunction.NORMAL,
+        defines: new Map([['SAMPLES', String(samples)]]),
+        uniforms: new Map<string, THREE.Uniform>([
+          ['uSun', new THREE.Uniform(new THREE.Vector2(0.5, 0.5))],
+          ['uAmt', new THREE.Uniform(0)],
+          ['uAspect', new THREE.Uniform(1)],
+        ]),
+      },
+    )
+  }
+}
+
+/**
+ * 色調映射之後的「沖印」：壓下黑位、輕微 S 曲線（在感知空間做），
+ * 讓 AgX 的柔和高光保留，但中間調有電影的對比。
+ */
+class FilmEffect extends Effect {
+  constructor() {
+    super(
+      'FilmEffect',
+      /* glsl */ `
+      uniform float uBlack; uniform float uCurve;
+      void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor){
+        vec3 s = pow(max(inputColor.rgb, 0.0), vec3(1.0 / 2.2));
+        s = clamp((s - uBlack) / (0.985 - uBlack), 0.0, 1.0);
+        s = mix(s, s * s * (3.0 - 2.0 * s), uCurve);
+        outputColor = vec4(pow(s, vec3(2.2)), inputColor.a);
+      }`,
+      { uniforms: new Map([['uBlack', new THREE.Uniform(0.08)], ['uCurve', new THREE.Uniform(0.4)]]) },
+    )
+  }
+}
+function Film() {
+  const effect = useMemo(() => new FilmEffect(), [])
+  useEffect(() => () => effect.dispose(), [effect])
+  return <primitive object={effect} dispose={null} />
+}
+
+const sunDir = SUN.clone().normalize()
+const sunTmp = new THREE.Vector3()
+const camFwd = new THREE.Vector3()
+
+function SunShafts({ samples }: { samples: number }) {
+  const effect = useMemo(() => new SunShaftsEffect(samples), [samples])
+  useEffect(() => () => effect.dispose(), [effect])
+  useFrame(({ camera, size }) => {
+    const u = effect.uniforms
+    camera.getWorldDirection(camFwd)
+    const facing = camFwd.dot(sunDir)
+    sunTmp.copy(camera.position).addScaledVector(sunDir, 1000).project(camera)
+    ;(u.get('uSun')!.value as THREE.Vector2).set(sunTmp.x * 0.5 + 0.5, sunTmp.y * 0.5 + 0.5)
+    u.get('uAspect')!.value = size.width / size.height
+    // 太陽在背後時關掉；越接近直視越強
+    u.get('uAmt')!.value = facing > 0.05 ? Math.pow(THREE.MathUtils.smoothstep(facing, 0.05, 0.95), 1.5) * 0.9 : 0
+  })
+  return <primitive object={effect} dispose={null} />
+}
+
+/** 調色＋簡單的眼睛適應：看向太陽時曝光降低，逆光的剪影才壓得下來 */
+function Grade() {
+  const effect = useMemo(() => new GradeEffect(), [])
+  useEffect(() => () => effect.dispose(), [effect])
+  useFrame(({ camera }, dt) => {
+    camera.getWorldDirection(camFwd)
+    const facing = Math.max(0, camFwd.dot(sunDir))
+    const want = 1.15 - 0.22 * Math.pow(facing, 2)
+    const u = effect.uniforms.get('uExposure')!
+    u.value += (want - u.value) * Math.min(1, dt * 1.5)
+  })
+  return <primitive object={effect} dispose={null} />
+}
+
+/**
+ * 即時畫面的後製：環境光遮蔽、光束、泛光、調色、AgX 色調映射。
+ * 依品質分級：low 不做 AO、光束、景深；景深只在開場與導覽時打開。
  */
 export function Effects() {
   const quality = useStore((s) => s.quality)
@@ -74,16 +208,18 @@ export function Effects() {
   return (
     <EffectComposer multisampling={quality === 'high' && !isTouch ? 4 : 0}>
       {quality !== 'low' ? (
-        <N8AO halfRes={quality !== 'high'} quality={quality === 'high' ? 'medium' : 'performance'} aoRadius={1.6} distanceFalloff={0.6} intensity={2.4} color="#2a1c10" />
+        <N8AO halfRes={quality !== 'high'} quality={quality === 'high' ? 'medium' : 'performance'} aoRadius={1.6} distanceFalloff={0.6} intensity={2.4} color="#1c2230" />
       ) : (
         <></>
       )}
       {wantDof ? <Focus /> : <></>}
-      <Bloom mipmapBlur luminanceThreshold={1.0} luminanceSmoothing={0.2} intensity={0.7} />
+      {quality !== 'low' ? <SunShafts samples={quality === 'high' && !isTouch ? 32 : 16} /> : <></>}
+      <Bloom mipmapBlur luminanceThreshold={1.8} luminanceSmoothing={0.5} intensity={0.6} />
+      <Grade />
       <ToneMapping mode={ToneMappingMode.AGX} />
-      <HueSaturation saturation={0.12} />
-      <BrightnessContrast contrast={0.1} brightness={0.0} />
-      <Vignette offset={0.35} darkness={phase === 'play' && tour < 0 ? 0.35 : 0.5} />
+      <HueSaturation saturation={0.14} />
+      <Film />
+      <Vignette offset={0.3} darkness={phase === 'play' && tour < 0 ? 0.4 : 0.6} />
     </EffectComposer>
   )
 }

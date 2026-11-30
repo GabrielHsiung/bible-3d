@@ -2,7 +2,10 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useStore } from '../store'
-import { SUN, campTents } from '../components/World'
+import { SUN } from '../components/World'
+import { campLayout } from '../components/camp/layout'
+import { CAMP_RADIUS } from '../components/camp/CampLife'
+import { StatsProbe } from './Runtime'
 
 /**
  * 氛圍：天上緩慢移動的雲、空氣中的塵埃光點、祭壇的煙柱與營地炊煙、太陽光暈。
@@ -48,24 +51,34 @@ function CloudDome({ octaves }: { octaves: number }) {
           void main(){
             vec3 d = normalize(vDir);
             if (d.y < 0.0) discard;
-            vec2 uv = d.xz / (d.y + 0.1);
+            vec2 uv = d.xz / (d.y + 0.12);
             vec2 w = vec2(uTime * 0.0045, uTime * 0.0018);
-            float base = fbm(uv * 0.9 + w);
-            float detail = fbm(uv * 2.6 + w * 1.6 + 7.0);
-            // 積雲：一團一團、邊緣柔和
-            float c = smoothstep(0.5, 0.78, base * 0.85 + detail * 0.3);
-            // 高空卷雲：細長的絲
-            float ci = smoothstep(0.45, 0.85, fbm(vec2(uv.x * 0.5, uv.y * 2.4) + w * 1.5 + 3.0)) * 0.35;
-            float horizon = smoothstep(0.015, 0.25, d.y);
-            float alpha = clamp(c * 0.92 + ci, 0.0, 1.0) * horizon;
-            if (alpha < 0.003) discard;
-            // 受光：朝太陽的一側更亮、背光的底部偏藍灰
             float sun = max(dot(d, uSun), 0.0);
-            float lit = mix(0.62, 1.0, smoothstep(0.25, 0.85, detail));
-            vec3 col = mix(vec3(0.62, 0.68, 0.78), vec3(1.0, 0.97, 0.92), lit);
-            col += vec3(1.0, 0.82, 0.55) * pow(sun, 10.0) * 0.9 * (1.0 - c * 0.5);
-            col = mix(vec3(0.86, 0.87, 0.88), col, smoothstep(0.0, 0.35, d.y));
-            gl_FragColor = vec4(col * 1.35, alpha);
+            float horizon = smoothstep(0.0, 0.2, d.y);
+            // 低空積雲：靠近地平線較多（透視壓縮），一團一團
+            float base = fbm(uv * 0.75 + w);
+            float detail = fbm(uv * 2.4 + w * 1.6 + 7.0);
+            float cover = mix(0.53, 0.44, smoothstep(0.35, 0.0, d.y));
+            float dens = smoothstep(cover, cover + 0.26, base * 0.82 + detail * 0.32);
+            // 高空卷雲：細長的絲，被朝陽染成金粉色
+            float ci = smoothstep(0.48, 0.86, fbm(vec2(uv.x * 0.45, uv.y * 2.2) + w * 1.5 + 3.0)) * 0.5;
+            float alpha = clamp(dens * 0.95 + ci * (1.0 - dens), 0.0, 1.0) * horizon;
+            if (alpha < 0.003) discard;
+            // 雲的厚度：中間厚、邊緣薄。厚處底部偏冷灰藍，薄邊在逆光時透出金色（銀邊）
+            float thick = smoothstep(0.0, 1.0, dens) * mix(0.6, 1.0, detail);
+            float lit = mix(0.5, 1.0, smoothstep(0.3, 0.8, detail));
+            vec3 shade = vec3(0.34, 0.39, 0.52);
+            vec3 warm = vec3(1.0, 0.8, 0.6);
+            vec3 col = mix(shade, warm * 1.05, lit * (0.55 + 0.45 * smoothstep(0.0, 0.5, sun)));
+            float rim = (1.0 - thick) * pow(sun, 6.0);
+            col += vec3(1.0, 0.72, 0.42) * rim * 2.6;
+            col += vec3(1.0, 0.85, 0.65) * pow(sun, 24.0) * 1.5;
+            // 卷雲：暖粉色
+            vec3 cir = mix(vec3(0.95, 0.78, 0.7), vec3(1.0, 0.85, 0.62), sun);
+            col = mix(cir, col, clamp(dens * 1.4, 0.0, 1.0));
+            // 地平線附近的雲沉在霧氣裡
+            col = mix(vec3(0.82, 0.78, 0.74), col, smoothstep(0.0, 0.3, d.y));
+            gl_FragColor = vec4(col * 1.5, alpha);
           }`,
         transparent: true,
         depthWrite: false,
@@ -127,10 +140,10 @@ function Dust({ count }: { count: number }) {
             float dist = -mv.z;
             vec3 v = normalize(p - uCam);
             // 逆光時（看向太陽）塵埃最亮：前向散射
-            float fwd = pow(max(dot(v, uSun), 0.0), 3.0);
+            float fwd = pow(max(dot(v, uSun), 0.0), 4.0);
             float tw = 0.6 + 0.4 * sin(uTime * (1.0 + seed * 2.0) + seed * 60.0);
             float fade = smoothstep(0.4, 1.5, dist) * (1.0 - smoothstep(B * 0.6, B, dist));
-            vA = fade * tw * mix(0.25 + fwd * 1.6, 0.35, uInside);
+            vA = fade * tw * mix(0.18 + fwd * 3.2, 0.35, uInside);
             gl_PointSize = clamp((0.022 + seed * 0.02) * uPx / dist, 1.0, 24.0);
             gl_Position = projectionMatrix * mv;
           }`,
@@ -141,7 +154,7 @@ function Dust({ count }: { count: number }) {
             float d = dot(c, c) * 4.0;
             float a = exp(-d * 3.5) * vA;
             if (a < 0.004) discard;
-            gl_FragColor = vec4(vec3(1.0, 0.9, 0.72) * a * 1.6, a);
+            gl_FragColor = vec4(vec3(1.0, 0.82, 0.58) * a * 2.2, a);
           }`,
         transparent: true,
         depthWrite: false,
@@ -222,7 +235,9 @@ function Smokes({ plumes }: { plumes: Plume[] }) {
             gl_PointSize = clamp(sz * uPx / dist, 1.0, 380.0);
             vA = pb.x * smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(0.55, 1.0, age)) * smoothstep(2.0, 9.0, dist);
             vAge = age; vSeed = seed;
-            vLit = 0.5 + 0.5 * max(dot(normalize(p - uCam), uSun), 0.0);
+            // 前向散射：看向太陽時，陽光穿透煙柱而發亮
+            float mu = max(dot(normalize(p - uCam), uSun), 0.0);
+            vLit = pow(mu, 5.0) * 2.2 + pow(mu, 40.0) * 3.0;
             gl_Position = projectionMatrix * mv;
           }`,
         fragmentShader: /* glsl */ `
@@ -234,9 +249,10 @@ function Smokes({ plumes }: { plumes: Plume[] }) {
             float n = vnoise(gl_PointCoord * 3.0 + vSeed * 50.0) * 0.6 + vnoise(gl_PointCoord * 7.0 + vSeed * 13.0) * 0.4;
             float a = (1.0 - smoothstep(0.35, 1.0, r + (n - 0.5) * 0.5)) * vA;
             if (a < 0.004) discard;
-            vec3 col = mix(vec3(0.55, 0.52, 0.5), vec3(0.93, 0.91, 0.88), clamp(vAge * 1.4, 0.0, 1.0));
-            col *= 0.85 + vLit * 0.35;
-            gl_FragColor = vec4(col * 1.25, a);
+            vec3 col = mix(vec3(0.5, 0.48, 0.47), vec3(0.9, 0.88, 0.86), clamp(vAge * 1.4, 0.0, 1.0));
+            // 背光面偏冷藍灰、受光處暖金
+            col = col * vec3(0.86, 0.9, 1.0) + vec3(1.0, 0.7, 0.4) * vLit * (1.1 - vAge * 0.5);
+            gl_FragColor = vec4(col * 1.3, a * (1.0 + vLit * 0.4));
           }`,
         transparent: true,
         depthWrite: false,
@@ -268,10 +284,10 @@ function SunGlare() {
             vec2 c = vUv - 0.5;
             float r = length(c) * 2.0;
             float core = exp(-r * r * 60.0) * 2.5;
-            float halo = exp(-r * 4.5) * 0.35;
+            float halo = exp(-r * 7.0) * 0.18;
             float ring = exp(-pow((r - 0.55) * 9.0, 2.0)) * 0.04;
             float a = atan(c.y, c.x);
-            float rays = pow(abs(sin(a * 6.0 + 0.3)), 24.0) * exp(-r * 3.0) * 0.12;
+            float rays = pow(abs(sin(a * 6.0 + 0.3)), 24.0) * exp(-r * 4.0) * 0.06;
             vec3 col = vec3(1.0, 0.86, 0.62) * (halo + rays) + vec3(1.0, 0.96, 0.9) * core + vec3(0.6, 0.8, 1.0) * ring;
             gl_FragColor = vec4(col * uVis, 1.0);
           }`,
@@ -302,21 +318,24 @@ function SunGlare() {
 export function Atmosphere({ C }: { C: number }) {
   const quality = useStore((s) => s.quality)
   const plumes = useMemo<Plume[]>(() => {
-    const altar: Plume = { x: 20 * C, y: 3 * C + 2.5, z: 0, height: 46, width: 2.2, count: quality === 'low' ? 40 : 70, rise: 1.5, alpha: 0.16, size: 3.2 }
-    // 營地炊煙：挑幾頂帳棚，在帳棚前生火
-    const tents = campTents(C)
-    const picks = tents.filter((_, i) => i % 23 === 5).slice(0, quality === 'low' ? 6 : 12)
-    const camp = picks.map<Plume>((t) => ({
-      x: t.x + Math.cos(t.r) * t.s * 1.6,
-      y: 0.4,
-      z: t.z + Math.sin(t.r) * t.s * 1.6,
-      height: 18 + (t.s - 2.4) * 6,
-      width: 0.6,
-      count: quality === 'low' ? 12 : 22,
-      rise: 0.9,
-      alpha: 0.2,
-      size: 1.4,
-    }))
+    const altar: Plume = { x: 20 * C, y: 3 * C + 2.5, z: 0, height: 58, width: 2.4, count: quality === 'low' ? 45 : 90, rise: 1.6, alpha: 0.2, size: 3.4 }
+    // 營地炊煙：從火塘升起（位置與 camp/layout 的火塘一致）
+    const fires = campLayout(C, CAMP_RADIUS[quality]).fires
+    const step = quality === 'low' ? 4 : quality === 'medium' ? 2 : 1
+    const camp = fires
+      .filter((_, i) => i % step === 0)
+      .slice(0, quality === 'low' ? 8 : 28)
+      .map<Plume>((f) => ({
+        x: f.x,
+        y: 0.3,
+        z: f.z,
+        height: 9 + f.c * 6,
+        width: 0.5,
+        count: quality === 'low' ? 12 : 24,
+        rise: 0.8 + f.c * 0.4,
+        alpha: 0.14,
+        size: 1.6,
+      }))
     return [altar, ...camp]
   }, [C, quality])
   return (
@@ -325,6 +344,7 @@ export function Atmosphere({ C }: { C: number }) {
       <Dust count={quality === 'low' ? 160 : quality === 'medium' ? 380 : 800} />
       <Smokes plumes={plumes} />
       <SunGlare />
+      <StatsProbe />
     </group>
   )
 }

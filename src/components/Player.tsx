@@ -6,20 +6,29 @@ import { ITEMS } from '../data/tabernacle'
 import { input, useStore, view, type Zone } from '../store'
 import { Person, STYLES } from './Person'
 import { TOUR, lineSeconds, tourVerse } from '../experience/tour'
+import { armSkip } from '../experience/skip'
 
 const WALK = 2.3
 const RUN = 4.8
 const TOUR_SPEED = 1.5
-const FLY_TIME = 7.5
+const FLY_TIME = 12
+/** 截圖用：?fly=0.4 把進場運鏡凍結在該進度 */
+const FLY_DEBUG = (() => {
+  if (typeof location === 'undefined') return null
+  const v = new URLSearchParams(location.search).get('fly')
+  return v === null ? null : Math.min(1, Math.max(0, Number(v) || 0))
+})()
 
 const tmp = new THREE.Vector3()
 const camTarget = new THREE.Vector3()
 const camPos = new THREE.Vector3()
 const look = new THREE.Vector3()
-const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], false, 'centripetal')
-const flyLook0 = new THREE.Vector3()
+const V = () => new THREE.Vector3()
+const curve = new THREE.CatmullRomCurve3([V(), V(), V(), V(), V(), V(), V()], false, 'centripetal')
+const lookCurve = new THREE.CatmullRomCurve3([V(), V(), V(), V(), V(), V(), V()], false, 'catmullrom', 0.5)
 
-const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+/** 進場的速度曲線：起步慢、中段穿過營地較快、最後緩緩落到祭司背後 */
+const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10) * 0.55 + (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2) * 0.45
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
@@ -32,18 +41,22 @@ function zoneOf(x: number, z: number, C: number): Zone {
   return 'camp'
 }
 
-/** 開場空拍：繞著會幕緩慢盤旋 */
-function orbitPose(t: number, C: number, pos: THREE.Vector3, target: THREE.Vector3) {
-  // 從東南方的營地上空開始，逆時針緩慢繞行；高度低一點才看得到地平線、西乃山和雲
-  const a = 0.45 + t * 0.022
-  const r = 50 * C * 3.4
-  pos.set(Math.cos(a) * r - 6 * C, 13 + Math.sin(t * 0.09) * 3, Math.sin(a) * r * 0.9)
-  // 會幕放在畫面右側，左邊留給標題：瞄準點往左偏
-  const fx = -6 * C - pos.x
-  const fz = -pos.z
-  const fl = Math.hypot(fx, fz)
-  const off = typeof window !== 'undefined' && window.innerWidth > window.innerHeight ? 0.3 : 0
-  target.set(-6 * C + (fz / fl) * fl * off, 13, (-fx / fl) * fl * off)
+/**
+ * 標題畫面的「電影海報」鏡頭：從西邊營地的帳棚間、低角度逆光看會幕。
+ * 太陽在畫面右上，祭壇的煙柱在帳幕後面被陽光穿透，遠方是西乃的山。
+ * 鏡頭極慢地推進與橫移（像搖臂），不會繞到正面。
+ */
+function posterPose(t: number, C: number, pos: THREE.Vector3, target: THREE.Vector3) {
+  const portrait = typeof window !== 'undefined' && window.innerWidth < window.innerHeight
+  const ph = Math.sin(t * 0.035)
+  const D = (portrait ? 70 : 52) - ph * 5
+  // 從西北看向東南：會幕在畫面中央偏右，太陽在右上
+  const yaw = THREE.MathUtils.degToRad(26 + Math.sin(t * 0.027) * 2)
+  const lookYaw = yaw - THREE.MathUtils.degToRad(portrait ? 4 : 14)
+  const cx = -4 * C
+  const y = 6.5 + Math.sin(t * 0.05) * 0.5
+  pos.set(cx - Math.cos(yaw) * D, y, -Math.sin(yaw) * D)
+  target.set(pos.x + Math.cos(lookYaw) * 40, y + 1.2, pos.z + Math.sin(lookYaw) * 40)
 }
 
 export function Player({ C }: { C: number }) {
@@ -65,7 +78,10 @@ export function Player({ C }: { C: number }) {
     introT: 0,
     flyT: -1,
     lastPhase: '' as string,
+    skip: null as null | (() => void),
+    debugFly: false,
   })
+  useEffect(() => () => cam.current.skip?.(), [])
   // 導覽狀態
   const tour = useRef({ stop: -1, leg: 0, line: -1, lineT: 0, legT: 0, done: false })
 
@@ -91,19 +107,25 @@ export function Player({ C }: { C: number }) {
       return
     }
     const persp = camera as THREE.PerspectiveCamera
+    if (FLY_DEBUG !== null && !cs.debugFly && st.phase === 'play') {
+      cs.debugFly = true
+      st.setPhase('flying')
+      return
+    }
 
     // ---- 開場空拍 ----
     if (st.phase === 'intro') {
       cs.introT += dt
-      orbitPose(cs.introT, C, camPos, look)
+      posterPose(cs.introT, C, camPos, look)
       camera.position.copy(camPos)
       camera.lookAt(look)
-      view.focus.x = look.x
-      view.focus.y = look.y
-      view.focus.z = look.z
-      view.dof = 1
-      if (persp.fov !== 40) {
-        persp.fov = 40
+      // 對焦在會幕上，前景帳棚微微失焦
+      view.focus.x = -4 * C
+      view.focus.y = 3
+      view.focus.z = 0
+      view.dof = 0.25
+      if (persp.fov !== 38) {
+        persp.fov = 38
         persp.updateProjectionMatrix()
       }
       cs.lastPhase = 'intro'
@@ -288,34 +310,64 @@ export function Player({ C }: { C: number }) {
       blocked = true
     }
 
-    // ---- 進場運鏡：從營地上空飛到玩家背後 ----
+    // ---- 進場運鏡：從海報鏡頭出發，貼著帳棚頂穿過北邊營地，越過院子帷子、
+    //      繞過祭壇的煙柱，最後落到祭司背後。任何按鍵／點擊都可以跳過。 ----
     if (flying) {
       if (cs.lastPhase !== 'flying') {
         cs.flyT = 0
-        const pts = curve.points
-        pts[0].copy(camera.position)
-        pts[1].set(camPos.x + 70, 34, camPos.z + 38)
-        pts[2].set(camPos.x + 14, camPos.y + 4, camPos.z + 6)
-        pts[3].copy(camPos)
+        if (FLY_DEBUG !== null) {
+          posterPose(0, C, camera.position, look)
+          camera.lookAt(look)
+        }
+        const P = curve.points
+        P[0].copy(camera.position)
+        P[1].set(-44, 2.7, -38)
+        P[2].set(-16, 2.6, -40)
+        P[3].set(4, 6.5, -27)
+        P[4].set(20 * C + 13, 7.5, -13)
+        P[5].set(camPos.x + 7, camPos.y + 2.2, camPos.z - 5)
+        P[6].copy(camPos)
         curve.updateArcLengths()
-        camera.getWorldDirection(flyLook0).multiplyScalar(60).add(camera.position)
+        const L = lookCurve.points
+        camera.getWorldDirection(L[0]).multiplyScalar(40).add(camera.position)
+        L[1].set(-4 * C, 4, 0)
+        L[2].set(-2 * C, 5, -4)
+        L[3].set(20 * C, 9, 0)
+        L[4].set(20 * C, 5, 0)
+        L[5].set(camTarget.x - 8, camTarget.y, camTarget.z)
+        L[6].copy(camTarget)
         cs.lastPhase = 'flying'
+        cs.skip?.()
+        cs.skip = FLY_DEBUG !== null ? null : armSkip(() => (cs.flyT = 1))
       }
-      cs.flyT += dt / FLY_TIME
+      if (FLY_DEBUG !== null) cs.flyT = FLY_DEBUG
+      else cs.flyT += dt / FLY_TIME
       const t = ease(Math.min(1, cs.flyT))
-      curve.points[3].copy(camPos)
+      curve.points[6].copy(camPos)
+      lookCurve.points[6].copy(camTarget)
       curve.getPointAt(t, camera.position)
-      look.copy(flyLook0).lerp(camTarget, smooth(0.15, 0.85, t))
+      lookCurve.getPoint(t, look)
       camera.lookAt(look)
-      persp.fov = 40 + 10 * t
+      // 穿過營地時微微側傾（像空拍機轉彎）
+      const bank = Math.sin(t * Math.PI * 2) * 0.05 * (1 - t)
+      camera.rotateZ(bank)
+      persp.fov = 38 + 12 * smooth(0.6, 1, t)
       persp.updateProjectionMatrix()
       cs.fov = persp.fov
-      view.dof = 1 - t
+      view.dof = 0.5 * (1 - smooth(0.7, 1, t))
       view.focus.x = look.x
       view.focus.y = look.y
       view.focus.z = look.z
-      if (cs.flyT >= 1) st.setPhase('play')
+      if (cs.flyT >= 1) {
+        cs.skip?.()
+        cs.skip = null
+        st.setPhase('play')
+      }
       return
+    }
+    if (cs.skip) {
+      cs.skip()
+      cs.skip = null
     }
     cs.lastPhase = 'play'
 
