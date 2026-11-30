@@ -6,6 +6,8 @@ import { startAudio } from '../audio/ui'
 import { TOUR } from '../experience/tour'
 import { useShell, CH1_TOTAL } from '../game/shell'
 import type { ModeId } from '../game/scenes'
+import { StoryHUD, useStoryActive, useStoryCine } from '../story/StoryHUD'
+import { useStory } from '../story/engine'
 
 const isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
 
@@ -82,7 +84,8 @@ function IconButton({ label, onClick, on, children }: { label: string; onClick: 
 function Letterbox() {
   const phase = useStore((s) => s.phase)
   const tour = useStore((s) => s.tour)
-  const on = phase === 'flying' || tour >= 0
+  const cine = useStoryCine()
+  const on = phase === 'flying' || tour >= 0 || (cine && useStory.getState().phase !== 'done')
   return (
     <>
       <div className={`lb top${on ? ' on' : ''}`} />
@@ -380,6 +383,8 @@ export function HUD({ mode = 'explore' }: { mode?: ModeId }) {
   const tour = useStore((s) => s.tour)
   const setTour = useStore((s) => s.setTour)
   const [hint, setHint] = useState(false)
+  const story = useStoryActive() && mode === 'chapter'
+  const cine = useStoryCine() && story
   const soundOn = audio.started && !muted
 
   useEffect(() => {
@@ -417,14 +422,18 @@ export function HUD({ mode = 'explore' }: { mode?: ModeId }) {
       <Letterbox />
       {phase === 'play' && (
         <>
-          <div className="ui wordmark" style={{ opacity: tour >= 0 ? 0 : 1 }}>
-            會幕
-            <small>出埃及記 25–40 章</small>
-          </div>
-          <div className="ui iconbar">
-            <IconButton label={tour >= 0 ? '結束導覽' : '自動導覽'} on={tour >= 0} onClick={() => (tour >= 0 ? setTour(-1) : startTour())}>
-              {tour >= 0 ? Icon.stop : Icon.tour}
-            </IconButton>
+          {!story && (
+            <div className="ui wordmark" style={{ opacity: tour >= 0 ? 0 : 1 }}>
+              會幕
+              <small>出埃及記 25–40 章</small>
+            </div>
+          )}
+          <div className="ui iconbar" style={cine ? { visibility: 'hidden' } : undefined}>
+            {!story && (
+              <IconButton label={tour >= 0 ? '結束導覽' : '自動導覽'} on={tour >= 0} onClick={() => (tour >= 0 ? setTour(-1) : startTour())}>
+                {tour >= 0 ? Icon.stop : Icon.tour}
+              </IconButton>
+            )}
             <IconButton label="目錄" onClick={() => setIndex(true)}>
               {Icon.list}
             </IconButton>
@@ -443,7 +452,8 @@ export function HUD({ mode = 'explore' }: { mode?: ModeId }) {
               {soundOn ? Icon.sound : Icon.muted}
             </IconButton>
           </div>
-          {mode === 'chapter' && tour < 0 && <Objective />}
+          {mode === 'chapter' && tour < 0 && !story && <Objective />}
+          {mode === 'chapter' && <StoryHUD />}
           {mode === 'photo' && hint && (
             <div className="ui hint photo-hint" onClick={() => setHint(false)}>
               攝影模式：走到想拍的位置、轉好角度，按右側的 <b>相機</b> 按鈕。
@@ -451,19 +461,19 @@ export function HUD({ mode = 'explore' }: { mode?: ModeId }) {
               畫面會凍結並用路徑追蹤慢慢累積光線，取樣越多越清晰。
             </div>
           )}
-          {hint && tour < 0 && mode !== 'photo' && (
+          {hint && tour < 0 && mode !== 'photo' && !cine && (
             <div className="ui hint" onClick={() => setHint(false)}>
               {isTouch ? '左下搖桿移動（推到底會跑）・滑動畫面轉視角' : 'WASD／方向鍵移動・Shift 奔跑・拖曳畫面轉視角・M 靜音'}
               <br />
-              你是一位祭司。靠近器具會顯示經文和尺寸；按 ▶ 可以跟著祭司的路線自動導覽。
+              {story ? '跟著地上的金色光圈與左上的箭頭走；到了器具前按 E（或空白鍵）。' : '你是一位祭司。靠近器具會顯示經文和尺寸；按 ▶ 可以跟著祭司的路線自動導覽。'}
             </div>
           )}
-          <ZoneBanner />
-          {tour < 0 && <ItemCard />}
+          {!cine && <ZoneBanner />}
+          {tour < 0 && !story && <ItemCard />}
           <TourChip />
           <Caption />
           <IndexPanel />
-          {isTouch && <Joystick />}
+          {isTouch && !cine && <Joystick />}
         </>
       )}
     </>
