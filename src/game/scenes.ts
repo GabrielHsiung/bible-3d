@@ -27,7 +27,7 @@ export interface SceneProps {
   onReady?: () => void
 }
 
-export type SceneId = 'tabernacle' | 'jerusalem' | 'herod'
+export type SceneId = 'tabernacle' | 'jerusalem' | 'herod' | 'solomon'
 
 export interface SceneDef {
   id: SceneId
@@ -50,6 +50,8 @@ const jerusalemMod = import.meta.glob<{ default: ComponentType<SceneProps> }>('.
 const jerusalemLoader = Object.values(jerusalemMod)[0]
 const herodMod = import.meta.glob<{ default: ComponentType<SceneProps> }>('../scenes/Herod/index.tsx')
 const herodLoader = Object.values(herodMod)[0]
+const solomonMod = import.meta.glob<{ default: ComponentType<SceneProps> }>('../scenes/Solomon/index.tsx')
+const solomonLoader = Object.values(solomonMod)[0]
 
 export const SCENES: Record<SceneId, SceneDef> = {
   tabernacle: {
@@ -82,9 +84,24 @@ export const SCENES: Record<SceneId, SceneDef> = {
     building: !herodLoader,
     signalsReady: true,
   },
+  solomon: {
+    id: 'solomon',
+    name: '所羅門聖殿',
+    sub: '主前十世紀的獻殿之日・王上 6–8、代下 3–7',
+    Component: lazy(solomonLoader ?? (() => Promise.resolve({ default: BuildingScene }))),
+    spawn: [0, 0],
+    music: 'camp',
+    building: !solomonLoader,
+    signalsReady: true,
+  },
 }
 
 // 網址 ?scene=herod：開機後直接進入希律聖殿（給截圖與預覽用）
 if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('scene') === 'herod' && !SCENES.herod.building) {
   setTimeout(() => void import('./shell').then((m) => m.useShell.getState().enter('herod', 'explore')), 0)
+}
+
+// 網址 ?scene=solomon：開機後直接進入所羅門聖殿
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('scene') === 'solomon' && !SCENES.solomon.building) {
+  setTimeout(() => void import('./shell').then((m) => m.useShell.getState().enter('solomon', 'explore')), 0)
 }
