@@ -156,8 +156,8 @@ export function Lampstand({ m }: { m: M }) {
       <RigidBody type="fixed" colliders={false}>
         <CylinderCollider args={[h / 2, m(0.6)]} position={[0, h / 2, 0]} />
       </RigidBody>
-      {/* 以肘為單位建模；枝子沿南北方向展開，正面朝東（入口） */}
-      <group scale={m(1)} rotation={[0, Math.PI / 2, 0]}>
+      {/* 以肘為單位建模；枝子沿東西方向展開、與南牆平行，燈光朝北照向陳設餅的桌子（出 25:37、26:35） */}
+      <group scale={m(1)} rotation={[0, Math.PI, 0]}>
         <mesh geometry={geo.gold} material={sacredMat.goldFine} castShadow receiveShadow />
         <mesh geometry={geo.oil} material={sacredMat.oil} />
         <mesh geometry={geo.wick} material={sacredMat.wick} />

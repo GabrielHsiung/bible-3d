@@ -12,8 +12,8 @@ import { DG, POIS, PORTICO_DEPTH, SPAWN, STAIR_TOP_Z, STOA_DEPTH, TUNNEL_N, WC, 
 import { useH } from './state'
 import { groundH } from './terrain'
 
-const WALK = 2.3
-const RUN = 5.2
+const WALK = 1.35
+const RUN = 3.6
 const HALF = 0.8 // 膠囊中心到腳底
 
 const angDiff = (a: number, b: number) => {

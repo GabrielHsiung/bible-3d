@@ -8,8 +8,8 @@ import { Person, STYLES } from './Person'
 import { TOUR, lineSeconds, tourVerse } from '../experience/tour'
 import { armSkip } from '../experience/skip'
 
-const WALK = 2.3
-const RUN = 4.8
+const WALK = 1.35
+const RUN = 3.6
 const TOUR_SPEED = 1.5
 const FLY_TIME = 12
 /** 截圖用：?fly=0.4 把進場運鏡凍結在該進度 */

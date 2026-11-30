@@ -7,9 +7,10 @@ import { create } from 'zustand'
 import { ITEMS } from '../data/tabernacle'
 import { useStore, input, type Quality } from '../store'
 import { applyMix } from '../audio/ui'
-import { bootSave, clearSave, writeSave, type LastPlay, type SaveData, type Settings } from './save'
+import { bootSave, clearSave, flushSave, writeSave, type LastPlay, type SaveData, type Settings } from './save'
 import { SCENES, type ModeId, type SceneId } from './scenes'
 import { loadingContent, type Quote } from './loading'
+import { STORY_CHAPTERS } from '../story/chapter1'
 
 export type Screen = 'boot' | 'title' | 'menu' | 'chapters' | 'modes' | 'codex' | 'settings' | 'credits' | 'loading' | 'game'
 export type PausePage = 'main' | 'settings'
@@ -64,14 +65,16 @@ const qs = typeof location !== 'undefined' ? new URLSearchParams(location.search
 const isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
 /** ?play：跳過外框直接進遊戲（給其他 agent 截圖用） */
 const SKIP = qs.has('play')
+/** ?play&story=1：直接進入故事章節（測試用，可再加 &step=N 從第 N 步開始、&fast=N 加速） */
+const SKIP_STORY = SKIP && qs.has('story') ? Number(qs.get('story')) || 1 : undefined
 
 export const useShell = create<ShellState>((set, get) => ({
   screen: SKIP ? 'game' : 'boot',
   scene: 'tabernacle',
   sceneReady: false,
   inGame: SKIP,
-  mode: 'explore',
-  chapter: undefined,
+  mode: SKIP_STORY ? 'chapter' : 'explore',
+  chapter: SKIP_STORY,
   loading: null,
   paused: false,
   pausePage: 'main',
@@ -132,7 +135,7 @@ export const useShell = create<ShellState>((set, get) => ({
 
   resetProgress: () => {
     clearSave()
-    const save: SaveData = { ...get().save, visited: [], completed: [], last: null }
+    const save: SaveData = { ...get().save, visited: [], completed: [], last: null, story: {} }
     set({ save })
     writeSave(save)
   },
@@ -179,32 +182,55 @@ function applySettings(s: Settings, only?: keyof Settings) {
 }
 applySettings(bootSave.settings)
 
-/** 第一章的完成度：看過幾件器具 */
+/** 圖鑑的器具總數 */
 export const CH1_TOTAL = ITEMS.length
 export function chapterProgress(n: number, save: SaveData) {
   if (save.completed.includes(n)) return 1
-  if (n === 1) return Math.min(1, save.visited.filter((id) => ITEMS.some((i) => i.id === id)).length / CH1_TOTAL)
+  const p = save.story[String(n)]
+  const total = STORY_CHAPTERS[n]?.steps.length
+  if (p && total) return Math.max(0, Math.min(0.99, p.step / total))
   return 0
 }
 
+/* ---------------- 故事章節 → 存檔（J-1） ---------------- */
+/** 記錄目前做到第幾步 */
+export function saveStoryStep(n: number, step: number) {
+  const sh = useShell.getState()
+  const prev = sh.save.story[String(n)]
+  if (prev && prev.step === step) return
+  const save = { ...sh.save, story: { ...sh.save.story, [String(n)]: { ...prev, step } } }
+  useShell.setState({ save })
+  writeSave(save)
+}
+/** 章節完成：寫入完成清單、最佳用時、圖鑑；回傳新加入圖鑑的器具 id */
+export function completeChapter(n: number, seconds: number, codex: string[]): string[] {
+  const sh = useShell.getState()
+  const prev = sh.save.story[String(n)]
+  const added = codex.filter((id) => !sh.save.visited.includes(id))
+  const save: SaveData = {
+    ...sh.save,
+    completed: sh.save.completed.includes(n) ? sh.save.completed : [...sh.save.completed, n],
+    visited: [...sh.save.visited, ...added],
+    story: { ...sh.save.story, [String(n)]: { step: 0, done: Date.now(), best: Math.round(Math.min(prev?.best ?? Infinity, seconds)) } },
+  }
+  useShell.setState({ save })
+  writeSave(save)
+  flushSave()
+  return added
+}
+
 /* ---------------- 遊戲中事件 → 存檔 ---------------- */
-// 靠近器具 = 在圖鑑中「看過」；第 1 章看完全部器具就算完成
+// 靠近器具 = 在圖鑑中「看過」（第 1 章的完成改由故事系統 src/story 判定）
 useStore.subscribe((st, prev) => {
   if (st.nearId === prev.nearId || !st.nearId) return
   const sh = useShell.getState()
   if (!sh.inGame || sh.scene !== 'tabernacle') return
   if (sh.save.visited.includes(st.nearId)) return
   const visited = [...sh.save.visited, st.nearId]
-  let completed = sh.save.completed
   const save = { ...sh.save, visited }
-  if (visited.filter((id) => ITEMS.some((i) => i.id === id)).length >= CH1_TOTAL && !completed.includes(1)) {
-    completed = [...completed, 1]
-    save.completed = completed
-    sh.showToast('第一章　地中央的帳幕　完成', '你走遍了會幕中所有的器具')
-  } else {
-    const it = ITEMS.find((i) => i.id === st.nearId)
-    if (it) sh.showToast(`圖鑑・${it.name}`, `已收錄 ${visited.length}/${CH1_TOTAL}`)
-  }
+  const it = ITEMS.find((i) => i.id === st.nearId)
+  // 故事模式的過場中不跳通知
+  if (it && !(sh.mode === 'chapter' && storyBusy())) sh.showToast(`圖鑑・${it.name}`, `已收錄 ${visited.filter((id) => ITEMS.some((i) => i.id === id)).length}/${CH1_TOTAL}`)
   useShell.setState({ save })
   writeSave(save)
 })
@@ -217,5 +243,11 @@ useStore.subscribe((st, prev) => {
   useShell.setState({ save })
   writeSave(save)
 })
+
+/** 故事系統登記：目前是否在過場中（避免 shell 反向 import story） */
+let storyBusy: () => boolean = () => false
+export function registerStoryBusy(f: () => boolean) {
+  storyBusy = f
+}
 
 export const sceneDef = (id: SceneId) => SCENES[id]

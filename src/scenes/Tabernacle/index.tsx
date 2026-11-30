@@ -19,6 +19,9 @@ import { Atmosphere } from '../../experience/Atmosphere'
 import { AudioDriver, QualityManager } from '../../experience/Runtime'
 import { useShell } from '../../game/shell'
 import type { SceneProps } from '../../game/scenes'
+import { StoryWorld } from '../../story/StoryWorld'
+import { StoryBoot } from '../../story/StoryHUD'
+import { storyLocked } from '../../story/engine'
 
 const NO_FX = new URLSearchParams(location.search).has('nofx')
 const DPR: Record<Quality, number> = { high: 1.75, medium: 1.25, low: 1 }
@@ -51,6 +54,12 @@ function startMode(mode: SceneProps['mode']) {
   st.setIndex(false)
   st.setPhoto(false)
   st.setTour(-1)
+  if (mode === 'chapter') {
+    // 故事章節：開場過場由故事系統（src/story）接手，不播一般的進場空拍
+    st.setPhase('play')
+    st.teleportTo(62, 0)
+    return
+  }
   if (mode === 'tour') {
     // 導覽：直接切到門口開始走（不播進場空拍）
     st.setPhase('play')
@@ -61,13 +70,14 @@ function startMode(mode: SceneProps['mode']) {
   st.setPhase('flying')
 }
 
-export default function TabernacleScene({ mode, paused, background, onReady }: SceneProps) {
+export default function TabernacleScene({ mode, chapter, paused, background, onReady }: SceneProps) {
   const cubit = useStore((s) => s.cubit)
   const photo = useStore((s) => s.photo)
   const quality = useStore((s) => s.quality)
   const autoQ = useShell((s) => s.save.settings.quality === 'auto') && !QUALITY_LOCKED
   const C = CUBITS[cubit].meters
   const drag = useRef<{ id: number; x: number; y: number } | null>(null)
+  const story = mode === 'chapter' && !background
 
   // 背景（主選單）⇄ 遊戲中
   useEffect(() => {
@@ -85,7 +95,7 @@ export default function TabernacleScene({ mode, paused, background, onReady }: S
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const sh = useShell.getState()
-      if (sh.paused || !sh.inGame) return
+      if (sh.paused || !sh.inGame || storyLocked()) return
       input.keys.add(e.code)
     }
     const up = (e: KeyboardEvent) => input.keys.delete(e.code)
@@ -145,9 +155,12 @@ export default function TabernacleScene({ mode, paused, background, onReady }: S
           <AudioDriver C={C} />
           {autoQ ? <QualityManager /> : <ManualQuality />}
           {photo ? <PathTrace /> : !NO_FX && <Effects />}
+          {/* 故事章節（J-1～J-3）：任務、過場運鏡、章節人物與特效；自由探索不掛 */}
+          {story && <StoryWorld C={C} />}
           <ReadySignal onReady={onReady} />
         </Suspense>
       </Canvas>
+      {story && <StoryBoot chapter={chapter ?? 1} />}
       {!background && <HUD mode={mode} />}
     </div>
   )

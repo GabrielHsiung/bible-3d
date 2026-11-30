@@ -35,13 +35,24 @@ export interface SaveData {
   /** 已完成的章節編號 */
   completed: number[]
   last: LastPlay | null
+  /** J-1 故事章節的進度（key = 章節編號）：目前做到第幾步、完成時間 */
+  story: Record<string, StoryProgress>
+}
+
+export interface StoryProgress {
+  /** 下一個要做的步驟（-1 = 還沒看開場） */
+  step: number
+  /** 完成的時間戳（毫秒） */
+  done?: number
+  /** 最佳用時（秒） */
+  best?: number
 }
 
 const KEY = 'bible3d.save.v1'
 
 export const DEFAULT_SETTINGS: Settings = { quality: 'auto', music: 0.8, sfx: 0.8, caption: 'm', cubit: 'common' }
 
-const fresh = (): SaveData => ({ v: 1, settings: { ...DEFAULT_SETTINGS }, visited: [], completed: [], last: null })
+const fresh = (): SaveData => ({ v: 1, settings: { ...DEFAULT_SETTINGS }, visited: [], completed: [], last: null, story: {} })
 
 /** localStorage 能不能用（第一次寫入時檢查） */
 export let storageOk = true
@@ -73,10 +84,21 @@ export function loadSave(): SaveData {
       visited: Array.isArray(d.visited) ? d.visited.filter((x) => typeof x === 'string') : [],
       completed: Array.isArray(d.completed) ? d.completed.filter((x) => typeof x === 'number') : [],
       last: d.last && typeof d.last.scene === 'string' && typeof d.last.mode === 'string' ? (d.last as LastPlay) : null,
+      story: parseStory(d.story),
     }
   } catch {
     return fresh()
   }
+}
+
+function parseStory(v: unknown): Record<string, StoryProgress> {
+  const out: Record<string, StoryProgress> = {}
+  if (!v || typeof v !== 'object') return out
+  for (const [k, p] of Object.entries(v as Record<string, Partial<StoryProgress>>)) {
+    if (!p || typeof p.step !== 'number') continue
+    out[k] = { step: p.step, ...(typeof p.done === 'number' ? { done: p.done } : {}), ...(typeof p.best === 'number' ? { best: p.best } : {}) }
+  }
+  return out
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null
