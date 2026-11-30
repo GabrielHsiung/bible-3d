@@ -270,7 +270,7 @@ export function Modes() {
   const go = useShell((s) => s.go)
   const enter = useShell((s) => s.enter)
   const items: MenuItem[] = MODES.map((m) => ({
-    id: m.id,
+    id: m.scene ? `${m.id}-${m.scene}` : m.id,
     label: m.name,
     desc: m.desc + (m.scene && SCENES[m.scene].building ? '（場景建置中）' : ''),
     tag: m.soon ? '即將推出' : m.scene && SCENES[m.scene].building ? '建置中' : undefined,
