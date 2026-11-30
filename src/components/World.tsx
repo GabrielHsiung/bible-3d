@@ -6,10 +6,60 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { goatMaps, sandMaps } from '../pbr'
 import { mulberry } from '../rng'
 import { useStore } from '../store'
+import { CampLife } from './camp/CampLife'
 
-/** 上午的陽光：從東南方斜照（約 28° 仰角），會幕入口朝東，正面受光 */
-export const SUN = new THREE.Vector3(0.78, 0.47, 0.41).normalize().multiplyScalar(120)
+/**
+ * 清晨的陽光：從東南東低角度斜照（約 12° 仰角），影子拉得很長。
+ * 會幕入口朝東，正面迎光；從西邊看是逆光，煙柱與塵埃會發亮。
+ */
+export const SUN = new THREE.Vector3(0.8, 0.2, 0.5).normalize().multiplyScalar(120)
 const isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+
+/**
+ * 空氣透視：改寫 three.js 的霧（只影響 FogExp2）。
+ * - 高度霧：低處濃、高處淡，遠山的山腳沉在霧裡，山脊浮出來。
+ * - 朝太陽的方向霧帶暖金色（前向散射），背光方向偏冷藍。
+ */
+function patchFog() {
+  const s = SUN.clone().normalize()
+  const SUN_GLSL = `vec3(${s.x.toFixed(4)}, ${s.y.toFixed(4)}, ${s.z.toFixed(4)})`
+  const chunks = THREE.ShaderChunk as unknown as Record<string, string>
+  if (chunks.fog_fragment.includes('vFogDir')) return
+  chunks.fog_pars_vertex = `#ifdef USE_FOG
+  varying float vFogDepth;
+  varying vec3 vFogDir;
+#endif`
+  chunks.fog_vertex = `#ifdef USE_FOG
+  vFogDepth = - mvPosition.z;
+  vFogDir = (vec4(mvPosition.xyz, 0.0) * viewMatrix).xyz;
+#endif`
+  chunks.fog_pars_fragment = `#ifdef USE_FOG
+  uniform vec3 fogColor;
+  varying float vFogDepth;
+  varying vec3 vFogDir;
+  #ifdef FOG_EXP2
+    uniform float fogDensity;
+  #else
+    uniform float fogNear;
+    uniform float fogFar;
+  #endif
+#endif`
+  chunks.fog_fragment = `#ifdef USE_FOG
+  #ifdef FOG_EXP2
+    float fDist = length(vFogDir);
+    vec3 fDir = vFogDir / max(fDist, 1e-4);
+    float fH = max(cameraPosition.y + vFogDir.y * 0.5, 0.0);
+    float fogFactor = 1.0 - exp(-fogDensity * exp(-fH * 0.006) * max(fDist - 40.0, 0.0));
+    float fSun = pow(max(dot(fDir, ${SUN_GLSL}), 0.0), 6.0);
+    vec3 fCol = mix(fogColor, vec3(1.05, 0.72, 0.46), fSun * 0.7);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fCol, fogFactor);
+  #else
+    float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);
+  #endif
+#endif`
+}
+patchFog()
 
 export function Lights() {
   const quality = useStore((s) => s.quality)
@@ -25,26 +75,27 @@ export function Lights() {
   }, [mapSize])
   return (
     <>
-      <Sky distance={3000} sunPosition={SUN.toArray()} turbidity={2.6} rayleigh={2.4} mieCoefficient={0.003} mieDirectionalG={0.86} />
-      <hemisphereLight args={['#bcd3f2', '#9b7a52', 0.45]} />
+      <Sky distance={3000} sunPosition={SUN.toArray()} turbidity={2.8} rayleigh={2.0} mieCoefficient={0.0028} mieDirectionalG={0.95} />
+      {/* 天光偏冷藍、地面反彈偏暖：陰影是冷色，不死黑 */}
+      <hemisphereLight args={['#8fb0e6', '#a8774c', 0.5]} />
       <directionalLight
         ref={sun}
         position={SUN.toArray()}
-        intensity={3.2}
-        color="#ffe9cc"
+        intensity={5}
+        color="#ffc286"
         castShadow
         shadow-mapSize={[mapSize, mapSize]}
         shadow-bias={-0.0003}
-        shadow-normalBias={0.03}
-        shadow-camera-left={-45}
-        shadow-camera-right={45}
-        shadow-camera-top={45}
-        shadow-camera-bottom={-45}
+        shadow-normalBias={0.04}
+        shadow-camera-left={-62}
+        shadow-camera-right={62}
+        shadow-camera-top={62}
+        shadow-camera-bottom={-62}
         shadow-camera-near={10}
-        shadow-camera-far={300}
+        shadow-camera-far={320}
       />
-      {/* 空氣透視：遠山偏藍、偏淡 */}
-      <fogExp2 attach="fog" args={['#c6d0d8', 0.00042]} />
+      {/* 霧的基本色（背光方向）；朝太陽方向在 shader 裡加暖 */}
+      <fogExp2 attach="fog" args={['#9fb0c6', 0.0005]} />
     </>
   )
 }
@@ -161,22 +212,34 @@ export function Ground() {
   )
 }
 
-/** 貝都因式的黑山羊毛帳棚 */
+/**
+ * 貝都因式的黑山羊毛帳棚：一整片布從後方垂到地面、被三排柱子撐起，
+ * 柱子之間下垂，兩側垂到地，前面撐成遮陽的簷口（開口朝 +z）。
+ */
 function tentGeometry() {
-  const shape = new THREE.Shape()
-  shape.moveTo(-1, 0)
-  shape.lineTo(-1, 0.45)
-  shape.lineTo(-0.35, 0.78)
-  shape.lineTo(0.35, 0.8)
-  shape.lineTo(1, 0.5)
-  shape.lineTo(1, 0)
-  shape.lineTo(0.85, 0)
-  shape.lineTo(0.85, 0.42)
-  shape.lineTo(-0.85, 0.4)
-  shape.lineTo(-0.85, 0)
-  const g = new THREE.ExtrudeGeometry(shape, { depth: 1.6, bevelEnabled: false })
-  g.translate(0, 0, -0.8)
-  return g
+  const g = new THREE.PlaneGeometry(2, 1.6, 10, 6)
+  g.rotateX(-Math.PI / 2)
+  const pos = g.attributes.position as THREE.BufferAttribute
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i)
+    const z = pos.getZ(i)
+    const u = (z + 0.8) / 1.6 // 0 = 後、1 = 前
+    const prof = u < 0.55 ? 0.03 + 0.75 * Math.sin(((u / 0.55) * Math.PI) / 2) : 0.78 - ((u - 0.55) / 0.45) * 0.2
+    const peak = Math.cos((x * Math.PI) / 0.66) ** 2
+    const sag = (1 - peak) * 0.1 * Math.min(1, u * 2)
+    const side = 1 - smooth(0.8, 1, Math.abs(x)) * 0.95
+    const wr = Math.sin(x * 23 + z * 9) * 0.012 + Math.sin(x * 51 - z * 17) * 0.006
+    pos.setY(i, Math.max(0.01, (prof - sag + wr) * side))
+  }
+  g.computeVertexNormals()
+  // 前排柱子
+  const parts: THREE.BufferGeometry[] = [g]
+  for (const px of [-0.66, 0, 0.66]) {
+    const pole = new THREE.CylinderGeometry(0.012, 0.014, 0.58, 4, 1, true)
+    pole.translate(px, 0.29, 0.8)
+    parts.push(pole)
+  }
+  return mergeGeometries(parts)!
 }
 
 /** 營地帳棚的位置（Atmosphere 的炊煙也用這份資料） */
@@ -184,7 +247,7 @@ export function campTents(C: number) {
   const rnd = mulberry(42)
   const out: { x: number; z: number; s: number; r: number; dark: boolean }[] = []
   let tries = 0
-  while (out.length < 340 && tries < 9000) {
+  while (out.length < 640 && tries < 16000) {
     tries++
     const x = (rnd() - 0.5) * 420
     const z = (rnd() - 0.5) * 380
@@ -223,6 +286,7 @@ export function Camp({ C }: { C: number }) {
       {/* 340 頂帳棚合併成兩個網格（深色／淺色），省下幾百個 draw call */}
       <mesh geometry={merged.dark} material={goat} castShadow receiveShadow />
       <mesh geometry={merged.light} material={light} castShadow receiveShadow />
+      <CampLife C={C} />
     </group>
   )
 }

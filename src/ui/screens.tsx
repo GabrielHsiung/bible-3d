@@ -71,6 +71,11 @@ export function Boot() {
 }
 
 /* ---------------- 標題 ---------------- */
+/** 標題背景的遮罩：只壓暗左下角的字，天空與逆光的太陽保持透亮（只換 background-image，載入時的黑底照舊） */
+const TITLE_SCRIM = {
+  backgroundImage:
+    'radial-gradient(85% 70% at 10% 100%, rgba(9, 6, 3, 0.74) 0%, rgba(9, 6, 3, 0.32) 42%, rgba(9, 6, 3, 0) 70%), linear-gradient(rgba(9, 6, 3, 0.18), rgba(9, 6, 3, 0) 18%)',
+}
 export function Title() {
   const go = useShell((s) => s.go)
   const ready = useShell((s) => s.sceneReady)
@@ -90,7 +95,7 @@ export function Title() {
     return () => window.removeEventListener('keydown', onKey)
   })
   return (
-    <div className={`title-screen${leaving ? ' leaving' : ''}${ready ? '' : ' dark'}`} onClick={next}>
+    <div className={`title-screen${leaving ? ' leaving' : ''}${ready ? '' : ' dark'}`} onClick={next} style={TITLE_SCRIM}>
       <div className="title-block">
         <div className="title-kicker">走進經文中的聖所與城</div>
         <h1 className="title-main">

@@ -317,7 +317,7 @@ function vegMaterial(o: VegOpts, mask: THREE.Texture, center: { value: THREE.Vec
 }
 
 const COUNTS: Record<Quality, { grass: number; gField: number; shrub: number; sField: number }> = {
-  high: { grass: 6000, gField: 80, shrub: 380, sField: 120 },
+  high: { grass: 4000, gField: 72, shrub: 300, sField: 110 },
   medium: { grass: 3200, gField: 60, shrub: 220, sField: 90 },
   low: { grass: 1600, gField: 44, shrub: 120, sField: 70 },
 }
@@ -354,7 +354,7 @@ export function Vegetation({ C }: { C: number }) {
         material={shrubs.m}
         customDepthMaterial={shrubs.depth}
         frustumCulled={false}
-        castShadow={quality !== 'low'}
+        castShadow={quality === 'high'}
         receiveShadow
         userData={{ noPathTrace: true }}
       />
