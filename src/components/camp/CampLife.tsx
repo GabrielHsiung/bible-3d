@@ -7,7 +7,8 @@ import { useStore } from '../../store'
 import { campLayout, type Prop } from './layout'
 
 /**
- * 營地的生活密度：火塘、陶罐、柴堆、晾布、地毯、羊圈與羊。
+ * 營地的生活密度：火塘、陶罐、柴堆、地毯、羊圈與羊。
+ * 晾衣繩和帳棚門簾在 interact/CampCloth（會被風吹、被推開），這裡不重複做。
  * 每一類是一個 InstancedMesh（共約 10 個 draw call）；幾何全部程序生成。
  */
 
@@ -104,37 +105,6 @@ function woodGeometry() {
   return merge(parts)
 }
 
-/** 晾布架：兩根叉柱＋繩 */
-function rackGeometry() {
-  const parts: THREE.BufferGeometry[] = []
-  for (const s of [-1.6, 1.6]) {
-    const p = new THREE.CylinderGeometry(0.03, 0.04, 1.75, 5)
-    p.translate(0, 0.875, s)
-    parts.push(tint(p, '#5c4632', 0.2))
-  }
-  const rope = new THREE.CylinderGeometry(0.008, 0.008, 3.2, 3)
-  rope.rotateX(Math.PI / 2)
-  rope.translate(0, 1.7, 0)
-  parts.push(tint(rope, '#9a8a6a'))
-  return merge(parts)
-}
-
-/** 布：從繩子垂下，邊緣稍微捲起；風在頂點 shader 裡吹 */
-function clothGeometry() {
-  const g = new THREE.PlaneGeometry(0.8, 1.1, 6, 8)
-  g.translate(0, -0.55, 0)
-  g.rotateY(Math.PI / 2)
-  const pos = g.attributes.position as THREE.BufferAttribute
-  for (let i = 0; i < pos.count; i++) {
-    const z = pos.getZ(i)
-    const y = pos.getY(i)
-    pos.setX(i, Math.sin(z * 4.0) * 0.04 + Math.sin(y * 6 + z * 3) * 0.015)
-  }
-  g.translate(0, 1.7, 0)
-  g.computeVertexNormals()
-  return g
-}
-
 /** 羊：毛茸茸的身體、黑臉、四條腿 */
 function sheepGeometry() {
   const parts: THREE.BufferGeometry[] = []
@@ -191,7 +161,6 @@ export const CAMP_RADIUS = { high: 150, medium: 130, low: 100 } as const
 
 const JAR_COLORS = ['#a8613d', '#b97a4f', '#8f5236', '#c79a6c', '#7a4a33']
 const RUG_COLORS = ['#7a2e24', '#4b2f5e', '#2f3f63', '#8a5a2a', '#6a3a2a', '#3a4a3a']
-const CLOTH_COLORS = ['#efe6d2', '#e6dcc4', '#d9c9a8', '#7b2f2a', '#3b4f78', '#5b3a6e', '#c7a35a']
 
 function useInstances(ref: React.RefObject<THREE.InstancedMesh | null>, items: Prop[], scale: (p: Prop) => [number, number, number], colors?: string[], yOff = 0) {
   useLayoutEffect(() => {
@@ -231,8 +200,6 @@ export function CampLife({ C }: { C: number }) {
       jar: jarGeometry(),
       fire: fireGeometry(),
       wood: woodGeometry(),
-      rack: rackGeometry(),
-      cloth: clothGeometry(),
       sheep: sheepGeometry(),
       pen: penGeometry(),
       rug: (() => {
@@ -253,21 +220,7 @@ export function CampLife({ C }: { C: number }) {
   const mats = useMemo(() => {
     const vc = (rough: number) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough })
     const linen = linenMaps([1, 1])
-    // 布在風裡擺動：底部擺得多、頂端固定在繩上
-    const cloth = new THREE.MeshStandardMaterial({ normalMap: linen.normalMap, roughness: 0.95, side: THREE.DoubleSide })
     const time = { value: 0 }
-    cloth.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = time
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uTime;')
-        .replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
-          float hang = clamp(1.7 - transformed.y, 0.0, 1.2);
-          float ph = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.21;
-          transformed.x += (sin(uTime * 1.7 + ph + transformed.z * 2.0) * 0.09 + 0.06) * hang * hang;`,
-        )
-    }
     // 陶罐：素燒陶
     const jar = new THREE.MeshStandardMaterial({ roughness: 0.92 })
     const rug = new THREE.MeshStandardMaterial({ normalMap: linen.normalMap, roughness: 1 })
@@ -285,7 +238,7 @@ export function CampLife({ C }: { C: number }) {
         )
     }
     const ember = new THREE.MeshStandardMaterial({ color: '#1a0e08', emissive: '#ff5a1a', emissiveIntensity: 3.2, roughness: 1 })
-    return { vc: vc(1), stone: vc(0.95), cloth, jar, rug, ember, time }
+    return { vc: vc(1), stone: vc(0.95), jar, rug, ember, time }
   }, [])
   useFrame(({ clock }) => {
     mats.time.value = clock.elapsedTime
@@ -297,8 +250,6 @@ export function CampLife({ C }: { C: number }) {
   const fire = useRef<THREE.InstancedMesh>(null)
   const ember = useRef<THREE.InstancedMesh>(null)
   const wood = useRef<THREE.InstancedMesh>(null)
-  const rack = useRef<THREE.InstancedMesh>(null)
-  const cloth = useRef<THREE.InstancedMesh>(null)
   const rug = useRef<THREE.InstancedMesh>(null)
   const pen = useRef<THREE.InstancedMesh>(null)
   const sheep = useRef<THREE.InstancedMesh>(null)
@@ -306,15 +257,13 @@ export function CampLife({ C }: { C: number }) {
   useInstances(fire, L.fires, sUni)
   useInstances(ember, L.fires, sUni)
   useInstances(wood, L.wood, sUni)
-  useInstances(rack, L.racks, sUni)
-  useInstances(cloth, L.cloths, sJar, CLOTH_COLORS)
   useInstances(rug, L.rugs, sRug, RUG_COLORS)
   useInstances(pen, L.pens, sPen)
   useInstances(sheep, L.sheep, sUni, ['#ffffff', '#f2ece0', '#d8cbb4', '#5a4a3e'])
   const shadow = quality === 'high'
   if (typeof location !== 'undefined' && location.search.includes('stats')) {
     const tri = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.attributes.position.count) / 3
-    console.log('[stats] camp', JSON.stringify({ jars: [L.jars.length, tri(geo.jar)], fires: [L.fires.length, tri(geo.fire)], wood: [L.wood.length, tri(geo.wood)], cloth: [L.cloths.length, tri(geo.cloth)], sheep: [L.sheep.length, tri(geo.sheep)], pens: [L.pens.length, tri(geo.pen)], racks: L.racks.length, rugs: L.rugs.length }))
+    console.log('[stats] camp', JSON.stringify({ jars: [L.jars.length, tri(geo.jar)], fires: [L.fires.length, tri(geo.fire)], wood: [L.wood.length, tri(geo.wood)], sheep: [L.sheep.length, tri(geo.sheep)], pens: [L.pens.length, tri(geo.pen)], rugs: L.rugs.length }))
   }
   return (
     <group>
@@ -322,8 +271,6 @@ export function CampLife({ C }: { C: number }) {
       <instancedMesh ref={fire} args={[geo.fire, mats.stone, L.fires.length]} receiveShadow />
       <instancedMesh ref={ember} args={[geo.ember, mats.ember, L.fires.length]} />
       <instancedMesh ref={wood} args={[geo.wood, mats.vc, L.wood.length]} castShadow={shadow} receiveShadow />
-      <instancedMesh ref={rack} args={[geo.rack, mats.vc, L.racks.length]} castShadow={shadow} />
-      <instancedMesh ref={cloth} args={[geo.cloth, mats.cloth, L.cloths.length]} castShadow={shadow} receiveShadow />
       <instancedMesh ref={rug} args={[geo.rug, mats.rug, L.rugs.length]} receiveShadow />
       <instancedMesh ref={pen} args={[geo.pen, mats.stone, L.pens.length]} castShadow={shadow} receiveShadow />
       <instancedMesh ref={sheep} args={[geo.sheep, mats.vc, L.sheep.length]} castShadow={shadow} receiveShadow />

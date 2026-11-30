@@ -3,7 +3,7 @@ import { campTents } from '../World'
 
 /**
  * 營地生活道具的佈置（位置為推測）：依每頂帳棚的方向，在門前生火、旁邊放陶罐和柴堆、
- * 再遠一點晾布；帳棚之間的空地圍羊圈。Atmosphere 的炊煙也讀這份資料。
+ * 帳棚之間的空地圍羊圈。Atmosphere 的炊煙也讀這份資料。
  * 座標單位：公尺。帳棚開口朝本地 +z（世界方向 = (sin r, cos r)）。
  */
 export interface Prop {
@@ -17,8 +17,6 @@ export interface CampLayout {
   fires: Prop[]
   jars: Prop[]
   wood: Prop[]
-  racks: Prop[]
-  cloths: Prop[]
   rugs: Prop[]
   pens: Prop[]
   sheep: Prop[]
@@ -32,7 +30,7 @@ export function campLayout(C: number, radius: number): CampLayout {
   if (hit) return hit
   const rnd = mulberry(7)
   const tents = campTents(C)
-  const out: CampLayout = { fires: [], jars: [], wood: [], racks: [], cloths: [], rugs: [], pens: [], sheep: [] }
+  const out: CampLayout = { fires: [], jars: [], wood: [], rugs: [], pens: [], sheep: [] }
   const courtX = 50 * C + 4
   const courtZ = 25 * C + 4
   // 會幕院子、往東門的路要空著
@@ -71,20 +69,6 @@ export function campLayout(C: number, radius: number): CampLayout {
       const side = rnd() < 0.5 ? -1 : 1
       const [x, z] = at(-t.s * 0.1, side * (t.s * 1.05 + 1.2))
       if (free(x, z)) out.wood.push({ x, z, r: t.r + (rnd() - 0.5) * 0.6, s: 0.8 + rnd() * 0.5, c: rnd() })
-    }
-    // 晾布的架子
-    if (rnd() < 0.24) {
-      const [x, z] = at(t.s * 0.8 + 4.5, (rnd() - 0.5) * t.s * 1.5)
-      if (free(x, z)) {
-        const r = t.r + Math.PI / 2 + (rnd() - 0.5) * 0.5
-        out.racks.push({ x, z, r, s: 1, c: 0 })
-        // 繩長 3.2 m，掛 2–3 塊布
-        const n = 2 + Math.floor(rnd() * 2)
-        for (let i = 0; i < n; i++) {
-          const off = -1.1 + (i + 0.5) * (2.2 / n) + (rnd() - 0.5) * 0.2
-          out.cloths.push({ x: x + Math.sin(r) * off, z: z + Math.cos(r) * off, r, s: 0.7 + rnd() * 0.4, c: rnd() })
-        }
-      }
     }
   }
   // 羊圈：找帳棚之間的空地
