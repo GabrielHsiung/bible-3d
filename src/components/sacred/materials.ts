@@ -7,7 +7,7 @@ import { INTERIOR } from '../../materials'
 import { bronzeMaps, goldMaps, woodMaps } from '../../pbr'
 import { rng } from './geom'
 
-function interior<T extends THREE.MeshStandardMaterial>(m: T) {
+export function interior<T extends THREE.MeshStandardMaterial>(m: T) {
   INTERIOR.add(m)
   return m
 }

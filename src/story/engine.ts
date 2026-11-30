@@ -46,6 +46,8 @@ interface StoryState {
   nudge: number
   /** 經文卡片是否展開 */
   cardOpen: boolean
+  /** 任務清單是否展開（畫面矮時與經文卡片二擇一） */
+  listOpen: boolean
   /** 完成畫面的資料 */
   result: { seconds: number; added: string[]; cards: number } | null
   /** 玩家角色建議的動作（給 Player 讀；目前 Player 尚未接上） */
@@ -67,6 +69,7 @@ export const useStory = create<StoryState>(() => ({
   pulse: null,
   nudge: 0,
   cardOpen: true,
+  listOpen: typeof window === 'undefined' || !window.matchMedia('(pointer: coarse)').matches,
   result: null,
   playerAct: null,
 }))
@@ -350,4 +353,11 @@ export function storyTick(rawDt: number, x: number, z: number) {
 export function currentStep(): Step | null {
   const s = useStory.getState()
   return s.chapter && s.step >= 0 && s.step < s.chapter.steps.length ? s.chapter.steps[s.step] : null
+}
+
+/** 事件發生後經過的秒數（沒發生 = -1；從中途開始 = 很久以前） */
+export function storySince(id: string) {
+  const f = useStory.getState().flags[id]
+  if (f === undefined) return -1
+  return f < -100 ? 999 : clock.t - f
 }

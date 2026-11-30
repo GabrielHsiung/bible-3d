@@ -7,7 +7,7 @@
 import * as THREE from 'three'
 import { B } from './body'
 
-export type Action = 'idle' | 'walk' | 'bend' | 'wash' | 'reach' | 'sit' | 'talk' | 'kneel' | 'grind' | 'carry' | 'jar' | 'lead' | 'receive' | 'staff' | 'pray'
+export type Action = 'idle' | 'walk' | 'bend' | 'wash' | 'reach' | 'sit' | 'talk' | 'kneel' | 'grind' | 'carry' | 'jar' | 'lead' | 'receive' | 'staff' | 'pray' | 'bless' | 'trumpet' | 'teach' | 'inspect' | 'offer'
 
 const NB = 17
 type Tgt = Float32Array // NB*3 + 3（最後三個是髖部位移）
@@ -53,6 +53,10 @@ export function newAnim(seed: number, elder = false, child = false): AnimState {
 function armsFree(a: Action): [number, number] {
   switch (a) {
     case 'carry':
+    case 'bless':
+    case 'trumpet':
+    case 'inspect':
+    case 'offer':
     case 'receive':
     case 'wash':
     case 'reach':
@@ -60,6 +64,7 @@ function armsFree(a: Action): [number, number] {
     case 'jar':
     case 'lead':
     case 'staff':
+    case 'teach':
       return [1, 0]
     default:
       return [1, 1]
@@ -135,6 +140,50 @@ function target(a: Action, s: AnimState): Tgt {
       set(t, B.NECK, -0.05)
       arm(t, 1, [-0.75, 0, 0.35], [-1.0, 0, 0.4], [-0.3, 0, 0])
       arm(t, -1, [-0.75, 0, 0.35], [-1.0, 0, 0.4], [-0.3, 0, 0])
+      break
+    }
+    case 'bless': {
+      // 祭司的祝福：雙手向前上方舉起，掌心向下朝著百姓（利 9:22；民 6:23）
+      const br = Math.sin(T * 0.8 + sd) * 0.03
+      set(t, B.SPINE, -0.05)
+      set(t, B.CHEST, -0.06)
+      set(t, B.HEAD, -0.12)
+      arm(t, 1, [-2.05 + br, 0, 0.32], [-0.25, 0, 0], [0.35, 0, 0])
+      arm(t, -1, [-2.05 + br, 0, 0.32], [-0.25, 0, 0], [0.35, 0, 0])
+      break
+    }
+    case 'trumpet': {
+      // 吹銀號：雙手把號舉到嘴前，略為仰頭（民 10:2–8）
+      const br = Math.sin(T * 2.4 + sd) * 0.02
+      set(t, B.SPINE, -0.06)
+      set(t, B.CHEST, -0.05 - br)
+      set(t, B.HEAD, -0.22)
+      arm(t, -1, [-1.05, 0, 0.35], [-1.1, 0, 0.4], [-0.2, 0, 0])
+      arm(t, 1, [-1.15, 0, 0.3], [-0.95, 0, 0.35], [-0.2, 0, 0])
+      break
+    }
+    case 'teach': {
+      // 站著講解：右手比劃，頭轉向聽的人
+      const g = Math.max(0, Math.sin(T * 0.8 + sd))
+      arm(t, -1, [-0.55 - g * 0.55, 0, 0.12 + g * 0.2], [-1.0 + Math.sin(T * 2.7) * 0.25 * g, 0.3, 0], [0.3, 0, 0])
+      set(t, B.HEAD, 0.04, Math.sin(T * 0.35 + sd) * 0.4, 0)
+      break
+    }
+    case 'inspect': {
+      // 察看皮膚上的災病：彎身細看，一手托著對方的手臂（利 13:3）
+      set(t, B.SPINE, 0.28)
+      set(t, B.CHEST, 0.14)
+      set(t, B.NECK, 0.12)
+      set(t, B.HEAD, 0.28 + Math.sin(T * 0.6 + sd) * 0.05, Math.sin(T * 0.4) * 0.15, 0)
+      arm(t, 1, [-0.95, 0, -0.05], [-0.6, 0, 0], [0.2, 0, 0])
+      arm(t, -1, [-0.55, 0, 0.1], [-1.15, 0, 0.2], [0.1, 0, 0])
+      break
+    }
+    case 'offer': {
+      // 雙手捧著東西向前（素祭、陳設餅、香爐、搖祭）
+      set(t, B.HEAD, 0.15)
+      arm(t, 1, [-0.75, 0, -0.12], [-1.05, 0.3, 0], [0.2, 0, 0])
+      arm(t, -1, [-0.75, 0, -0.12], [-1.05, 0.3, 0], [0.2, 0, 0])
       break
     }
     case 'carry': {

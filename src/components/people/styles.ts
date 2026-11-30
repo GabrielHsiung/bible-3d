@@ -109,7 +109,8 @@ export function makeParams(style: PersonStyle, seed: number): Built {
     cord: head === 'cloth' && r() < 0.55 ? rgb(pick(['#2e2620', '#5a3a28', '#3a3028'])) : null,
     // 祭司腰帶：細麻＋藍、紫、朱紅（出 39:29）
     sash: priestly ? [rgb('#efe9dc'), rgb('#2a4a8a'), rgb('#5a2675'), rgb('#a3201c')] : [jit(rgb(style.sash), 0.1)],
-    sashEnds: priestly ? 0.45 : female ? 0.75 : r() < 0.5 ? 0.82 : 0.99,
+    // 祭司的腰帶很長，兩端垂到腳踝附近（傳統的說法，屬推測）
+    sashEnds: priestly ? 0.22 : female ? 0.75 : r() < 0.5 ? 0.82 : 0.99,
     // 祭司在聖所赤腳供職（傳統推測）
     feet: priestly || (child && r() < 0.5) ? 'bare' : 'sandal',
     highPriest: kind === 'highPriest',

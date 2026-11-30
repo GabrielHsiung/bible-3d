@@ -10,7 +10,7 @@ import { applyMix } from '../audio/ui'
 import { bootSave, clearSave, flushSave, writeSave, type LastPlay, type SaveData, type Settings } from './save'
 import { SCENES, type ModeId, type SceneId } from './scenes'
 import { loadingContent, type Quote } from './loading'
-import { STORY_CHAPTERS } from '../story/chapter1'
+import { STORY_CHAPTERS } from '../story/registry'
 
 export type Screen = 'boot' | 'title' | 'menu' | 'chapters' | 'modes' | 'codex' | 'settings' | 'credits' | 'loading' | 'game'
 export type PausePage = 'main' | 'settings'
@@ -223,17 +223,24 @@ export function completeChapter(n: number, seconds: number, codex: string[]): st
 // 靠近器具 = 在圖鑑中「看過」（第 1 章的完成改由故事系統 src/story 判定）
 useStore.subscribe((st, prev) => {
   if (st.nearId === prev.nearId || !st.nearId) return
+  markVisited(st.nearId)
+})
+/**
+ * 把器具記為「看過」（圖鑑＋自由探索的清單）。
+ * 至聖所走不進去：幔子與法櫃由 HUD 在玩家站在幔子前／開剖面時呼叫。
+ */
+export function markVisited(id: string) {
   const sh = useShell.getState()
   if (!sh.inGame || sh.scene !== 'tabernacle') return
-  if (sh.save.visited.includes(st.nearId)) return
-  const visited = [...sh.save.visited, st.nearId]
+  if (sh.save.visited.includes(id)) return
+  const visited = [...sh.save.visited, id]
   const save = { ...sh.save, visited }
-  const it = ITEMS.find((i) => i.id === st.nearId)
+  const it = ITEMS.find((i) => i.id === id)
   // 故事模式的過場中不跳通知
-  if (it && !(sh.mode === 'chapter' && storyBusy())) sh.showToast(`圖鑑・${it.name}`, `已收錄 ${visited.filter((id) => ITEMS.some((i) => i.id === id)).length}/${CH1_TOTAL}`)
+  if (it && !(sh.mode === 'chapter' && storyBusy())) sh.showToast(`圖鑑・${it.name}`, `已收錄 ${visited.filter((v) => ITEMS.some((i) => i.id === v)).length}/${CH1_TOTAL}`)
   useShell.setState({ save })
   writeSave(save)
-})
+}
 // HUD 上切換肘的標準也要記住
 useStore.subscribe((st, prev) => {
   if (st.cubit === prev.cubit) return

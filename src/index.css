@@ -578,7 +578,7 @@ button.on { background: #7a4a1d; color: #fff8ec; }
 .st-bar i { display: block; height: 100%; background: var(--gold); transition: width .15s linear; }
 
 .st-card, .st-card-chip {
-  position: fixed; left: 16px; top: calc(max(14px, env(safe-area-inset-top)) + 118px); z-index: 2;
+  position: fixed; left: 16px; top: calc(max(14px, env(safe-area-inset-top)) + var(--st-obj-h, 104px) + 12px); z-index: 2;
   background: var(--glass); color: var(--ink);
   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 240, 210, 0.14); border-left: 2px solid var(--gold); border-radius: 10px;
@@ -670,13 +670,77 @@ button.on { background: #7a4a1d; color: #fff8ec; }
 @media (max-width: 640px), (max-height: 520px) {
   .st-obj { width: 210px; }
   .st-obj-t { font-size: 15px; }
-  .st-card { top: calc(max(14px, env(safe-area-inset-top)) + 104px); max-height: calc(100vh - 250px); width: min(62vw, 250px); padding: 8px 11px; }
+  .st-card { top: calc(max(14px, env(safe-area-inset-top)) + var(--st-obj-h, 96px) + 8px); max-height: calc(100vh - var(--st-obj-h, 96px) - 150px); width: min(62vw, 250px); padding: 8px 11px; }
   .st-card p { font-size: calc(12.5px * var(--cap, 1)); line-height: 1.7; }
-  .st-card-chip { top: calc(max(14px, env(safe-area-inset-top)) + 104px); }
+  .st-card-chip { top: calc(max(14px, env(safe-area-inset-top)) + var(--st-obj-h, 96px) + 8px); }
   .st-prompt { bottom: calc(7vh + 84px); left: calc(50% + 50px); }
   .st-done h2 { font-size: 26px; }
   .st-stats { gap: 18px; }
 }
 @media (max-width: 480px) {
   .st-card { top: auto; bottom: calc(7vh + 150px); max-height: 24vh; }
+}
+
+/* =====================================================================
+ * J-4／B-6 任務清單、五祭比較表、器具清單、法櫃內容、祭司職分卡（class 前綴 rt-，任務清單沿用 st-）
+ * ===================================================================== */
+.st-count { float: right; letter-spacing: 0.1em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.st-tg, .rt-tg {
+  pointer-events: auto; display: block; margin-top: 7px; padding: 2px 0; font: inherit; font-size: 11px; letter-spacing: 0.08em;
+  color: #ecd39a; background: none; border: 0; cursor: pointer; text-shadow: inherit;
+}
+.st-list, .st-list ol, .rt-list { list-style: none; margin: 4px 0 0; padding: 0; font-size: 12px; line-height: 1.55; }
+.st-list ol { margin: 1px 0 2px 16px; }
+.st-list li, .rt-list li { position: relative; padding-left: 16px; color: var(--ink-dim); }
+.st-list li.st-grp { padding-left: 0; }
+.st-grp-h { position: relative; padding-left: 16px; }
+.st-grp-h small { margin-left: 6px; font-size: 10px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.st-list i, .rt-list i { position: absolute; left: 0; top: 4px; width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(255, 240, 210, .45); }
+.st-list li.cur > i, .st-list li.cur > .st-grp-h > i, .rt-list li.cur i { border-color: #fff3d6; background: rgba(255, 220, 150, .5); box-shadow: 0 0 6px rgba(255, 220, 150, .9); }
+.st-list li.cur, .st-list li.cur > .st-grp-h { color: #fff3d6; }
+.st-list li.ok > i, .st-list li.ok > .st-grp-h > i, .rt-list li.ok i { border-color: var(--gold); background: var(--gold); }
+.st-list li.ok > i::after, .st-list li.ok > .st-grp-h > i::after, .rt-list li.ok i::after {
+  content: ''; position: absolute; left: 2.5px; top: 0.5px; width: 2.5px; height: 5px; border: solid #1a120a; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+.st-list li.ok, .st-list li.ok > .st-grp-h { color: rgba(255, 240, 210, .62); }
+
+.rt-table-wrap { margin-top: 4px; text-align: left; }
+.rt-table-wrap .st-sec { text-align: center; }
+.rt-table { width: 100%; border-collapse: collapse; font-size: 11.5px; line-height: 1.5; }
+.rt-table th, .rt-table td { padding: 5px 6px; vertical-align: top; border-bottom: 1px solid rgba(255, 240, 210, .12); }
+.rt-table thead th { font-size: 10.5px; font-weight: 500; letter-spacing: 0.15em; color: #ecd39a; border-bottom-color: rgba(217, 184, 108, .5); white-space: nowrap; }
+.rt-table tbody th { font-family: var(--serif); font-size: 14px; font-weight: 400; color: #fff3d6; white-space: nowrap; }
+.rt-table tbody th small { display: block; font-family: system-ui, sans-serif; font-size: 9.5px; color: var(--ink-dim); white-space: normal; }
+.rt-table td { color: var(--ink); }
+.rt-table td:nth-child(5), .rt-table td:nth-child(6) { color: #f6e4b4; }
+.rt-table-note { margin: 6px 0 0; font-size: 10.5px; line-height: 1.6; color: var(--ink-dim); }
+.st-done-box:has(.rt-table) { width: min(96vw, 860px); }
+
+.rt-obj {
+  position: fixed; left: 18px; top: calc(max(14px, env(safe-area-inset-top)) + 64px); width: 230px; z-index: 1;
+  color: var(--ink); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.65); pointer-events: none; animation: fadein 1.5s 1s ease both;
+}
+.rt-list li small { display: block; font-size: 10px; line-height: 1.4; color: rgba(255, 240, 210, .55); }
+.rt-list li.ok { color: rgba(255, 240, 210, .62); }
+
+.rt-ark { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 240, 210, .14); }
+.rt-ark h4 { margin: 0 0 4px; font-family: var(--serif); font-weight: 400; font-size: 14px; letter-spacing: 0.15em; color: #ecd39a; }
+.rt-ark ul { margin: 0; padding: 0 0 0 1em; font-size: 12px; line-height: 1.6; }
+.rt-ark li { margin: 3px 0; }
+.rt-ark li b { color: #fff3d6; font-weight: 500; }
+.rt-ark .badge { margin-left: 4px; font-size: 9.5px; vertical-align: 1px; }
+.rt-ark p { margin: 5px 0 0; font-size: 11.5px; line-height: 1.65; color: var(--ink-dim); }
+.rt-ark blockquote { margin: 4px 0 0; padding-left: 8px; border-left: 2px solid rgba(217, 184, 108, .4); font-family: var(--serif); font-size: 12px; line-height: 1.7; color: #f6e4b4; }
+.rt-ark cite { font-style: normal; font-size: 10.5px; color: #ecd39a; margin-left: 4px; }
+.rt-xray { display: inline-block; margin-top: 6px; font-size: 11px; color: #1a120a; background: var(--gold); border-radius: 8px; padding: 1px 8px; }
+
+.rt-duty { border-top-color: #9fb7d8; }
+.rt-duty .card-title small { display: block; font-size: 11px; letter-spacing: 0.15em; color: #9fb7d8; font-family: system-ui, sans-serif; }
+@media (max-width: 640px), (max-height: 520px) {
+  .rt-obj { width: 200px; top: calc(max(10px, env(safe-area-inset-top)) + 66px); }
+  .st-list, .st-list ol, .rt-list { font-size: 11px; line-height: 1.45; }
+  .rt-list li small { display: none; }
+  .rt-list li.cur small { display: block; }
+  .rt-table { font-size: 10.5px; }
+  .rt-table th, .rt-table td { padding: 3px 4px; }
 }

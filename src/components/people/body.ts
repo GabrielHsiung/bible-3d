@@ -268,7 +268,9 @@ export function buildPerson(P: BodyParams, detail: number) {
       let c = skin
       c = mixc(c, ruddy, clamp(h.cheek * 0.8 + h.ear * 40))
       c = mixc(c, lipC, clamp(h.lips * 1.1))
-      c = mulc(c, 1 - h.socket * 0.14 - h.nostril * 0.5)
+      c = mulc(c, 1 - h.socket * 0.16 - h.nostril * 0.5)
+      // 唇線：上下唇交界處較暗，嘴角收進去
+      c = mulc(c, 1 - 0.22 * clamp(h.lips * 1.6) * sstep(0.004, 0.0, Math.abs(h.p.y - HC.y + 0.066 * k)))
       if (P.head === 'none' || P.head === 'veil') c = mixc(c, P.hair, clamp(h.brow * 0.85))
       else c = mixc(c, P.hair, clamp(h.brow * 0.8))
       if (P.beard >= 2) c = mixc(c, mulc(P.hair, 1.4), clamp(sstep(-0.01, -0.05, h.p.y - HC.y) * 0.25 * sstep(-0.3, 0.2, d.z)))
@@ -286,8 +288,10 @@ export function buildPerson(P: BodyParams, detail: number) {
     const zs = headLocal(d0, P.female, seed).p.z
     const c = v3(ex, ey, zs - 0.0066).multiplyScalar(k).add(HC)
     const r = 0.0115 * k
-    const iris = rgb(seed % 5 === 0 ? '#4a3a22' : '#21160f')
+    // 虹膜：多數深褐，少數淺褐／榛色；外圈較深
+    const iris = rgb(['#21160f', '#2a1c12', '#3a2818', '#4a3a22', '#1c130d'][seed % 5])
     const lid = mulc(skin, 0.86)
+    const lash = mixc(P.hair, mulc(skin, 0.5), 0.25)
     b.blob(
       MAT_SKIN,
       q(12),
@@ -298,8 +302,11 @@ export function buildPerson(P: BodyParams, detail: number) {
         const isLid = (upper || lower) && d.z > -0.2
         const rr = isLid ? r * 1.12 : r
         let col: RGB = rgb('#d2c7b6')
-        if (d.z > 0.9) col = d.z > 0.978 ? rgb('#0a0706') : iris
-        if (isLid) col = upper ? mulc(lid, 0.85) : lid
+        if (d.z > 0.9) col = d.z > 0.978 ? rgb('#0a0706') : d.z < 0.925 ? mulc(iris, 0.6) : iris
+        // 眼白靠眼角略帶陰影
+        else if (d.z > 0.5) col = mulc(col, 0.9 + 0.1 * d.z)
+        // 上眼瞼邊緣的睫毛線、下眼瞼淡淡的陰影
+        if (isLid) col = upper ? (d.y < 0.55 ? lash : mulc(lid, 0.85)) : d.y > -0.55 ? mulc(lid, 0.8) : lid
         return { p: c.clone().addScaledVector(d, rr), c: col, w: [[B.HEAD, 1]] }
       },
       c,
@@ -588,7 +595,17 @@ export function buildPerson(P: BodyParams, detail: number) {
       const p2 = p1.clone().add(v3(-Math.sin(curl) * l * 0.32, -Math.cos(curl) * l * 0.32, 0))
       const p3 = p2.clone().add(v3(-Math.sin(curl * 2.2) * l * 0.23, -Math.cos(curl * 2.2) * l * 0.23, 0))
       const p4 = p3.clone().add(v3(-Math.sin(curl * 2.4) * 0.006, -Math.cos(curl * 2.4) * 0.006, 0))
-      b.tube(MAT_SKIN, [p0, p1, p2, p3, p4], [r * 1.05, r, r * 0.92, r * 0.8, r * 0.3], 6, { color: (s) => (s > 0.85 ? mixc(skinH, rgb('#c9a08a'), 0.3) : skinH), weight: () => [[B.HAND_L, 1]], up: v3(1, 0, 0) })
+      // 指節的皺褶略暗、指甲較淺帶粉（手背那一面）
+      const nail = mixc(skinH, rgb('#d8b2a0'), 0.45)
+      b.tube(MAT_SKIN, [p0, p1, p2, p3, p4], [r * 1.05, r, r * 0.92, r * 0.8, r * 0.3], 6, {
+        color: (s, a) => {
+          if (s > 0.82 && Math.cos(a) > 0.2) return nail
+          const crease = gauss(((s - 0.3) / 0.035) ** 2) + gauss(((s - 0.62) / 0.03) ** 2)
+          return mulc(skinH, 1 - 0.1 * crease)
+        },
+        weight: () => [[B.HAND_L, 1]],
+        up: v3(1, 0, 0),
+      })
     }
     // 拇指
     {
@@ -612,9 +629,15 @@ export function buildPerson(P: BodyParams, detail: number) {
     const cols = P.sash
     const sashC = (u: number, s: number) => {
       if (cols.length === 1) return mulc(cols[0], 0.92 + 0.08 * Math.sin(s * 200))
-      // 繡花：沿長度交替的色帶＋斜紋
-      const k2 = Math.floor((u * 40 + s * 3) % cols.length)
-      return mulc(cols[Math.abs(k2)], 0.9 + 0.1 * Math.sin((u + s) * 300))
+      // 繡花（出 39:29 細麻、藍、紫、朱紅）：細麻底上一格一格的菱形，顏色依序輪替
+      const t = u * 36 + s * 3
+      const cell = Math.floor(t)
+      const f = t - cell
+      const diamond = Math.abs(f - 0.5) * 2
+      const c = cols[1 + (Math.abs(cell) % (cols.length - 1))]
+      if (diamond < 0.5) return mulc(c, 0.92 + 0.08 * Math.sin(t * 40))
+      if (diamond < 0.62) return mulc(cols[0], 0.8)
+      return mulc(cols[0], 0.95 + 0.05 * Math.sin((u + s) * 300))
     }
     b.grid(
       MAT_CLOTH,
@@ -641,7 +664,8 @@ export function buildPerson(P: BodyParams, detail: number) {
           const base = torsoAt(sx * 0.12, y, tunicFold(sx * 0.12, y) + 0.012)
           pts.push(v3(sx * (0.018 + t * 0.012), y, base.z + 0.006 + t * 0.01))
         }
-        b.tube(MAT_CLOTH, pts, pts.map(() => [0.021, 0.003] as [number, number]), 6, {
+        const wide = cols.length > 1 ? 0.03 : 0.021
+        b.tube(MAT_CLOTH, pts, pts.map(() => [wide, 0.003] as [number, number]), 6, {
           color: (s, a) => sashC(a * 0.01 + 0.3, s),
           weight: (_s, p) => {
             const leg = sstep(0.95, 0.4, p.y) * 0.6
@@ -921,12 +945,14 @@ export function buildPerson(P: BodyParams, detail: number) {
         const h = head(d)
         let off = (0.01 + 0.016 * Math.sin(Math.min(t, 0.97) * Math.PI) ** 0.7) * k
         // 一圈一圈纏繞的布
-        off += 0.006 * Math.abs(Math.sin((t * 5 + phi / (Math.PI * 2)) * Math.PI)) * sstep(0.25, 0.5, t)
+        // 細麻布一圈一圈斜斜地纏上去（出 28:39 細麻布做裹頭巾）
+        const wrap = Math.abs(Math.sin((t * 7 + phi / Math.PI) * Math.PI))
+        off += 0.008 * wrap * sstep(0.2, 0.45, t)
         if (j === nv + 1) off = 0.004
         const p = h.p.clone().addScaledVector(d, off)
         p.y += (hp ? 0.045 : 0.018) * (1 - t) ** 1.6 * k
         if (j === nv + 1) p.y -= 0.004
-        const c = mulc(P.headColor, 0.84 + 0.16 * Math.abs(Math.sin((t * 5 + phi / (Math.PI * 2)) * Math.PI)))
+        const c = mulc(P.headColor, 0.8 + 0.2 * Math.abs(Math.sin((t * 7 + phi / Math.PI) * Math.PI)) ** 0.6)
         return { p, c, w: [[B.HEAD, 1]], uv: [u * 7, t * 2] }
       },
       HC.clone().add(v3(0, 0.03, 0)),

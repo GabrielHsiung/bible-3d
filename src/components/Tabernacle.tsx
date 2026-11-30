@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { useStore } from '../store'
+import { useStory } from '../story/engine'
 import { Courtyard } from './structure/Courtyard'
 import { Tent } from './structure/Tent'
 import { Altar, Ark, IncenseAltar, Lampstand, Laver, Table } from './sacred'
@@ -21,7 +22,8 @@ const BOXES: Record<string, { c: [number, number]; s: [number, number, number] }
 
 function DimBox({ m }: { m: M }) {
   const nearId = useStore((s) => s.nearId)
-  const b = nearId ? BOXES[nearId] : null
+  const cine = useStory((s) => s.phase === 'cine' || s.phase === 'done')
+  const b = nearId && !cine ? BOXES[nearId] : null
   const geo = useMemo(() => (b ? new THREE.EdgesGeometry(new THREE.BoxGeometry(m(b.s[0]), m(b.s[1]), m(b.s[2]))) : null), [b, m])
   if (!b || !geo) return null
   return (
