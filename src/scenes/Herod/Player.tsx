@@ -10,11 +10,10 @@ import { Person, STYLES } from '../../components/Person'
 import { input, view } from '../../store'
 import { DG, POIS, PORTICO_DEPTH, SPAWN, STAIR_TOP_Z, STOA_DEPTH, TUNNEL_N, WC, AZ, CHEL, Y1, Y2, Y4, cx, cz, eastX, southZ } from './data'
 import { useH } from './state'
+import { CTRL, RUN, WALK } from './walkcfg'
 import { groundH } from './terrain'
 
-const WALK = 1.35
-const RUN = 3.6
-const HALF = 0.8 // 膠囊中心到腳底
+const HALF = CTRL.footOff // 膠囊中心到腳底
 
 const angDiff = (a: number, b: number) => {
   let d = b - a
@@ -43,11 +42,11 @@ export function HerodPlayer({ background }: { background: boolean }) {
   const facing = useRef(Math.PI)
   const { world, rapier } = useRapier()
   const ctrl = useMemo(() => {
-    const c = world.createCharacterController(0.06)
-    c.setMaxSlopeClimbAngle((42 * Math.PI) / 180)
-    c.setMinSlopeSlideAngle((55 * Math.PI) / 180)
-    c.enableAutostep(0.45, 0.25, false)
-    c.enableSnapToGround(0.7)
+    const c = world.createCharacterController(CTRL.offset)
+    c.setMaxSlopeClimbAngle((CTRL.maxSlope * Math.PI) / 180)
+    c.setMinSlopeSlideAngle((CTRL.minSlide * Math.PI) / 180)
+    c.enableAutostep(CTRL.stepH, CTRL.stepW, false)
+    c.enableSnapToGround(CTRL.snap)
     c.setApplyImpulsesToDynamicBodies(false)
     return c
   }, [world])
@@ -75,7 +74,7 @@ export function HerodPlayer({ background }: { background: boolean }) {
     const [lx, ly, lz] = teleport.look
     input.yaw = Math.atan2(-(lx - x), -(lz - z))
     const d = Math.hypot(lx - x, lz - z)
-    input.pitch = Math.min(0.7, Math.max(-0.15, 0.16 - Math.atan2(ly - (y + 1.5), d) * 0.55))
+    input.pitch = Math.min(0.7, Math.max(-0.45, 0.16 - Math.atan2(ly - (y + 1.5), d) * 0.75))
     st.current.target.set(x, yy + 0.8, z)
     st.current.vy = 0
     facing.current = Math.atan2(lx - x, lz - z)
@@ -199,12 +198,16 @@ export function HerodPlayer({ background }: { background: boolean }) {
     s.target.lerp(tmp, 1 - Math.exp(-dt * 7))
     camTarget.copy(s.target)
     camTarget.y += Math.sin(s.bob * 2) * 0.03 * moving
+    // 往上看（鏡頭低於頭部）：鏡頭貼近地面、視線往上抬，看得到高大的殿正面與柱廊
+    const lookUp = Math.max(0, -input.pitch)
     const ch = Math.cos(input.pitch)
     camPos.set(
       camTarget.x + Math.sin(input.yaw) * s.dist * ch,
       camTarget.y + Math.sin(input.pitch) * s.dist + 0.35,
       camTarget.z + Math.cos(input.yaw) * s.dist * ch,
     )
+    camPos.y = Math.max(camPos.y, ny - HALF + 0.35)
+    camTarget.y += lookUp * 7
     tmp.copy(camPos).sub(camTarget)
     const len = tmp.length()
     tmp.divideScalar(len)
@@ -234,7 +237,7 @@ export function HerodPlayer({ background }: { background: boolean }) {
   return (
     <>
       <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[SPAWN[0], spawnY, SPAWN[2]]} enabledRotations={[false, false, false]}>
-        <CapsuleCollider ref={col} args={[0.5, 0.3]} />
+        <CapsuleCollider ref={col} args={[CTRL.capHalf, CTRL.capR]} />
       </RigidBody>
       <group ref={visual} position={[SPAWN[0], spawnY - HALF, SPAWN[2]]}>
         <Person style={STYLES.israelite1} speedRef={speed} seed={77} detail="high" />

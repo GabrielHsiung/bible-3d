@@ -333,5 +333,8 @@ export const PLACES: { id: string; name: string; at: [number, number, number]; l
   { id: 'women', name: '婦女院・奉獻箱', at: [cx(222), Y1, cz(-18)], look: [cx(203), Y1 + 1, cz(-WC.half) + 5] },
   { id: 'nicanor', name: '尼迦挪門', at: [cx(182), Y1, cz(10)], look: [cx(149), Y1 + 6, 0] },
   { id: 'facade', name: '聖所正面', at: [cx(262), Y1, cz(6)], look: [cx(73), Y4 + 26, 0] },
-  { id: 'israel', name: '以色列人院', at: [cx(142), Y2, cz(30)], look: [cx(105), Y3 + 4, cz(10)] },
+  { id: 'israel', name: '以色列人院', at: [cx(PRIEST_LINE) + 2.2, Y2, cz(-17)], look: [cx(73), Y4 + 9, cz(-2)] },
+  { id: 'womensteps', name: '婦女院台階', at: [cx(AZ.e) + 24, Y1, cz(-14)], look: [cx(AZ.e), Y2 + 4, 0] },
+  { id: 'stoa', name: '皇家柱廊內部', at: [8, 0, 203], look: [60, 7, 199] },
+  { id: 'animals', name: '牲畜圍欄', at: [96, 0, 147.5], look: [98, 0.5, 157] },
 ]

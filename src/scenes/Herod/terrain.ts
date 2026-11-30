@@ -4,7 +4,7 @@
  * 戶勒門前的廣場與南側台階依考古（門檻約低 13 m、台階約 30 級）做成平整的形狀。屬重建推測。
  */
 import * as THREE from 'three'
-import { DG, PLAZA_Y, STAIR_FOOT_Z, STAIR_TOP_Z, STREET_Y, southZ } from './data'
+import { DG, PLAZA_Y, STAIR_FOOT_Z, STAIR_TOP_Z, STREET_Y, TUNNEL_N, southZ, tunnelY } from './data'
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
@@ -34,7 +34,8 @@ function ridge(z: number) {
   if (z < -262) return -4 + (-262 - z) * 0.035
   if (z < 150) return -4 - ((z + 262) / 412) * 9
   if (z < STAIR_TOP_Z) return PLAZA_Y
-  if (z < STAIR_FOOT_Z) return PLAZA_Y + ((STREET_Y - PLAZA_Y) * (z - STAIR_TOP_Z)) / (STAIR_FOOT_Z - STAIR_TOP_Z)
+  // 台階底下的地形壓低 0.45 m（台階的石塊與碰撞蓋在上面），兩端平順接回
+  if (z < STAIR_FOOT_Z) return PLAZA_Y + ((STREET_Y - PLAZA_Y) * (z - STAIR_TOP_Z)) / (STAIR_FOOT_Z - STAIR_TOP_Z) - 0.45 * Math.min(1, (z - STAIR_TOP_Z) / 1.5, (STAIR_FOOT_Z - z) / 1.5)
   return STREET_Y - (z - STAIR_FOOT_Z) * 0.075 - Math.max(0, z - 420) * 0.08
 }
 
@@ -111,4 +112,14 @@ function shape(g: THREE.BufferGeometry, far: boolean) {
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3))
   g.computeVertexNormals()
+}
+
+/** 人走的地面高度（平台 0、通道斜坡、廣場、台階、街道） */
+export function surfaceY(x: number, z: number) {
+  const zs = southZ(x)
+  if (Math.abs(x - DG.x) < DG.half && z > TUNNEL_N && z < zs + 0.5) return tunnelY(z)
+  if (z < zs) return 0
+  if (z < STAIR_TOP_Z && x > -70 && x < 90) return PLAZA_Y
+  if (z < STAIR_FOOT_Z && x > -53 && x < 62) return PLAZA_Y + ((STREET_Y - PLAZA_Y) * (z - STAIR_TOP_Z)) / (STAIR_FOOT_Z - STAIR_TOP_Z) + 0.04
+  return groundH(x, z)
 }

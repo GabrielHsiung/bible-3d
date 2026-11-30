@@ -27,7 +27,7 @@ export interface ColumnSpot {
 export class Parts {
   g = new Map<MatKey, GB>()
   cols: Col[] = []
-  columns = { royal: [] as ColumnSpot[], portico: [] as ColumnSpot[], court: [] as ColumnSpot[] }
+  columns = { royal: [] as ColumnSpot[], portico: [] as ColumnSpot[], court: [] as ColumnSpot[], facade: [] as ColumnSpot[] }
   /** 剖面模式時隱藏的部分（殿的南半、上層） */
   cutaway = new GB()
   steles: { x: number; z: number; ry: number }[] = []
@@ -135,32 +135,17 @@ function halfDisc(b: GB, x: number, z: number, r: number, y0: number, y1: number
   flat(b, pts, [], y1, color)
 }
 
-/** 直線台階（沿 +dir 方向往上）：起點中心 (x, z)，寬 w，n 級，每級踏面 t、級高 r */
-function stairs(b: GB, x: number, z: number, dir: [number, number], w: number, n: number, t: number, r: number, y0: number, color: string) {
+/** 直線台階（沿 +dir 方向往上）：起點中心 (x, z)，寬 w，n 級，每級踏面 t、級高 r。給 p 時每級加一個與畫面一致的碰撞方塊 */
+function stairs(b: GB, x: number, z: number, dir: [number, number], w: number, n: number, t: number, r: number, y0: number, color: string, p?: Parts) {
   const rot = Math.atan2(-dir[1], dir[0]) // 讓 box 的本地 x 對齊 dir
   for (let i = 0; i < n; i++) {
     const d = (i + 0.5) * t
-    b.box(x + dir[0] * d, y0 - 0.3, z + dir[1] * d, t + 0.02, (i + 1) * r + 0.3, w, color, rot)
+    const top = (i + 1) * r
+    b.box(x + dir[0] * d, y0 - 0.3, z + dir[1] * d, t + 0.02, top + 0.3, w, i % 2 ? color : '#efe6d2', rot)
+    // 踏面前緣的磨圓線腳（細石條）
+    b.box(x + dir[0] * (i * t + 0.04), y0 + top - 0.05, z + dir[1] * (i * t + 0.04), 0.1, 0.06, w, '#f8f3e8', rot)
+    if (p) p.box([x + dir[0] * d, y0 + (top - 0.3) / 2, z + dir[1] * d], [t / 2 + 0.01, (top + 0.3) / 2, w / 2], rot)
   }
-}
-
-/** 斜坡碰撞（凸包楔形）：從 (x0,z0,ya) 到 (x1,z1,yb)，寬 w */
-function rampHull(p: Parts, x0: number, z0: number, ya: number, x1: number, z1: number, yb: number, w: number) {
-  const L = Math.hypot(x1 - x0, z1 - z0)
-  const nx = (-(z1 - z0) / L) * (w / 2)
-  const nz = ((x1 - x0) / L) * (w / 2)
-  const lo = Math.min(ya, yb) - 1.5
-  const pts = [
-    [x0 + nx, ya, z0 + nz],
-    [x0 - nx, ya, z0 - nz],
-    [x1 + nx, yb, z1 + nz],
-    [x1 - nx, yb, z1 - nz],
-    [x0 + nx, lo, z0 + nz],
-    [x0 - nx, lo, z0 - nz],
-    [x1 + nx, lo, z1 + nz],
-    [x1 - nx, lo, z1 - nz],
-  ].flat()
-  p.cols.push({ k: 'hull', pts })
 }
 
 /** 以 x = c 切多邊形，留下 keep 那一側（Sutherland–Hodgman） */
@@ -191,8 +176,42 @@ function edge(A: P, B: P) {
   const mz = (A[1] + B[1]) / 2
   if (n[0] * (20 - mx) + n[1] * (-20 - mz) < 0) n = [-n[0], -n[1]]
   const rot = Math.atan2(-d[1], d[0])
+  /** 本地 +z 是否朝平台內側（線腳外挑方向用） */
+  const inSign: 1 | -1 = n[0] * -d[1] + n[1] * d[0] > 0 ? 1 : -1
   const at = (u: number, v: number): P => [A[0] + d[0] * u + n[0] * v, A[1] + d[1] * u + n[1] * v]
-  return { A, B, L, d, n, rot, at }
+  return { A, B, L, d, n, rot, at, inSign }
+}
+
+/**
+ * 檐口線腳：沿 A→B（長 L、中心 (x, z)、旋轉 rot）的一組層層外挑的石條（下楣、齒飾、冠頂），
+ * out 是往外挑的方向（本地 z 的正負），讓牆頂不再是一塊方塊
+ */
+function cornice(b: GB, x: number, y: number, z: number, L: number, rot: number, out: 1 | -1, scale = 1, dentils = true) {
+  const cs = Math.cos(rot)
+  const sn = Math.sin(rot)
+  const at = (lx: number, lz: number): [number, number] => [x + lx * cs + lz * sn, z - lx * sn + lz * cs]
+  const layers: [number, number, number, string][] = [
+    // 高、外挑、厚、顏色
+    [0.28, 0.12, 0.3, '#efe6d2'],
+    [0.16, 0.22, 0.4, '#f7f1e4'],
+    [0.32, 0.42, 0.62, '#efe6d2'],
+    [0.14, 0.58, 0.8, '#fbf7ee'],
+  ]
+  let yy = y
+  layers.forEach(([h, o, t], i) => {
+    const [px, pz] = at(0, out * (o - t / 2) * scale)
+    b.box(px, yy, pz, L, h * scale, t * scale, layers[i][3], rot)
+    if (i === 1 && dentils) {
+      // 齒飾
+      const n = Math.floor(L / (0.42 * scale))
+      for (let k = 0; k < n; k++) {
+        const [dx, dz] = at(-L / 2 + (k + 0.5) * (L / n), out * (o + 0.06) * scale)
+        b.box(dx, yy - 0.05 * scale, dz, 0.2 * scale, 0.2 * scale, 0.12 * scale, '#f4eee0', rot)
+      }
+    }
+    yy += h * scale
+  })
+  return yy
 }
 
 /* ---------------- H-1 平台、擋土牆、南側入口 ---------------- */
@@ -232,6 +251,8 @@ function mount(p: Parts) {
       w.box(x + out[0] * 0.18, 0, z + out[1] * 0.18, 1.1, top - 0.9, 0.36, STONE2, e.rot)
     }
   }
+  // 雙門中間的門柱（碰撞）
+  p.box([DG.x, PLAZA_Y + 3.5, southZ(DG.x) - 1.2], [0.8, 3.5, 1.2], 0.043)
   // 門洞後面：三門封住（暗色）、雙門通往斜坡通道
   const dark = p.get('dark')
   const zt = southZ(TG.x)
@@ -324,10 +345,33 @@ function mount(p: Parts) {
     st.box(-20, y - 4, (z0 + z1) / 2, 66, 4, t + 0.02, i % 2 ? '#e2d6be' : '#ece2cd')
     // 三門前較窄的台階
     st.box(TG.x, y - 4, (z0 + z1) / 2, 34, 4, t + 0.02, i % 2 ? '#e2d6be' : '#ece2cd')
+    // 踏面前緣（磨圓的石條，顏色較亮）
+    st.box(-20, y - 0.06, z1 - 0.05, 66, 0.07, 0.12, '#f6efdf')
+    st.box(TG.x, y - 0.06, z1 - 0.05, 34, 0.07, 0.12, '#f6efdf')
     acc += t
   }
+  // 碰撞：寬窄交替的踏面（窄的只有 35 cm）角色控制器無法逐級自動上台階，改用通過踏面中線的斜面（與畫面誤差 < 12 cm）
+  for (const [xc, hw] of [
+    [-20, 33],
+    [TG.x, 17],
+  ]) {
+    const pts: number[] = []
+    for (const xx of [xc - hw, xc + hw]) pts.push(xx, STREET_Y + 0.04, STAIR_FOOT_Z, xx, PLAZA_Y + 0.04, STAIR_TOP_Z, xx, STREET_Y - 2, STAIR_FOOT_Z, xx, STREET_Y - 2, STAIR_TOP_Z)
+    p.cols.push({ k: 'hull', pts })
+  }
   // 台階兩側的擋牆
-  for (const x of [-54, 14, TG.x - 18, TG.x + 18]) st.box(x, STREET_Y - 2, (STAIR_TOP_Z + STAIR_FOOT_Z) / 2, 1.6, PLAZA_Y - STREET_Y + 2.8, run, STONE2)
+  for (const x of [-54, 14, TG.x - 18, TG.x + 18]) {
+    // 擋牆跟著台階往上（分段），頂上有壓頂石
+    const K = 12
+    for (let k = 0; k < K; k++) {
+      const za = STAIR_FOOT_Z - (run * k) / K
+      const yTop = STREET_Y + ((PLAZA_Y - STREET_Y) * (k + 1)) / K + 1.0
+      st.box(x, STREET_Y - 2, za - run / K / 2, 1.6, yTop - STREET_Y + 2, run / K + 0.02, STONE2)
+      st.box(x, yTop, za - run / K / 2, 1.8, 0.18, run / K + 0.04, FINE)
+    }
+    const ang = Math.atan2(PLAZA_Y - STREET_Y, run)
+    p.box([x, (PLAZA_Y + STREET_Y) / 2 + 0.3, (STAIR_TOP_Z + STAIR_FOOT_Z) / 2], [0.8, 1.0, Math.hypot(run, PLAZA_Y - STREET_Y) / 2], 0, ang)
+  }
   // 廣場鋪石
   flat(pv, [[-70, STAIR_TOP_Z], [90, STAIR_TOP_Z], [90, southZ(90) + 0.5], [-70, southZ(-70) + 0.5]], [], PLAZA_Y + 0.02, '#f2ead8')
   // 廣場前的浸禮池（考古：南牆外有多個 mikveh；推測）
@@ -430,7 +474,7 @@ function porticoes(p: Parts) {
     wood.box(rx, colH + 1.2, rz, len, 0.35, D + 0.5, '#a07a55', e.rot)
     s.box(rx, colH + 1.55, rz, len, 0.9, D + 0.8, '#eadfca', e.rot)
     const [fx, fz] = at(D + 0.2)
-    s.box(fx, colH + 2.45, fz, len, 0.7, 0.5, FINE, e.rot)
+    cornice(s, fx, colH + 1.3, fz, len, e.rot, e.inSign, 1, false)
     void tile
   }
 
@@ -465,8 +509,15 @@ function porticoes(p: Parts) {
   {
     const [x, z] = mid(rows[3])
     s.box(x, rH + 1.6, z, L - 4, side - rH - 1.6, 1.2, FINE, e.rot)
-    // 外側的柱廊前緣線腳
-    s.box(x, side, z, L - 2, 0.8, 2.2, '#eee5d3', e.rot)
+    // 前排的楣樑、飾帶與檐口（齒飾）
+    s.box(x, rH + 1.6, z, L - 4, 0.12, 1.5, '#f7f1e4', e.rot)
+    s.box(x, side - 2.2, z, L - 4, 0.14, 1.45, '#f7f1e4', e.rot)
+    cornice(s, x, side - 0.9, z, L - 2, e.rot, e.inSign, 1.3)
+  }
+  // 中廊高牆頂的檐口
+  for (const v of [rows[1], rows[2]]) {
+    const [x, z] = mid(v)
+    cornice(s, x, nave - 1.2, z, L - 4, e.rot, (v === rows[1] ? -e.inSign : e.inSign) as 1 | -1, 1.1, false)
   }
   // 中廊高牆（高窗）
   for (const v of [rows[1], rows[2]]) {
@@ -496,6 +547,12 @@ function porticoes(p: Parts) {
     const w = rows[2] - rows[1] + 1.6
     wood.box(x, nave - 0.5, z, L - 4, 0.5, w, '#9c7652', e.rot)
     tile.gable(x, nave, z, L - 3, 3.6, w + 0.6, '#9a5a3c', e.rot)
+    // 兩端的三角山牆（帶斜檐）
+    for (const u of [2.2, L - 2.2]) {
+      const [gx, gz] = e.at(u, (rows[1] + rows[2]) / 2)
+      s.gable(gx, nave - 0.1, gz, 1.2, 3.4, w + 0.4, '#f4eee0', e.rot)
+      s.box(gx, nave - 1.0, gz, 1.6, 0.9, w + 1.6, '#fbf7ee', e.rot)
+    }
   }
   // 東南角的「殿頂」：柱廊東端加高的角樓（推測）
   {
@@ -575,11 +632,16 @@ function courts(p: Parts) {
   const tread = 0.7
   const n = 12
   const r = Y1 / n
-  stairs(f, hx1 + n * tread, 0, [-1, 0], 16, n, tread, r, 0, FINE)
-  rampHull(p, hx1 + n * tread, 0, 0, hx1, 0, Y1, 16)
-  for (const sgn of [-1, 1]) {
-    stairs(f, wcMid, sgn * (hz + n * tread), [0, -sgn], 16, n, tread, r, 0, FINE)
-    rampHull(p, wcMid, sgn * (hz + n * tread), 0, wcMid, sgn * hz, Y1, 16)
+  stairs(f, hx1 + n * tread, 0, [-1, 0], 16, n, tread, r, 0, FINE, p)
+  for (const sgn of [-1, 1]) stairs(f, wcMid, sgn * (hz + n * tread), [0, -sgn], 16, n, tread, r, 0, FINE, p)
+  // 台階兩側的矮擋牆（有碰撞）
+  for (const s2 of [-1, 1]) {
+    f.box(hx1 + (n * tread) / 2, 0, s2 * 8.35, n * tread, Y1 + 0.5, 0.7, STONE2)
+    p.box([hx1 + (n * tread) / 2, (Y1 + 0.5) / 2, s2 * 8.35], [(n * tread) / 2, (Y1 + 0.5) / 2, 0.35])
+    for (const sgn of [-1, 1]) {
+      f.box(wcMid + s2 * 8.35, 0, sgn * (hz + (n * tread) / 2), 0.7, Y1 + 0.5, n * tread, STONE2)
+      p.box([wcMid + s2 * 8.35, (Y1 + 0.5) / 2, sgn * (hz + (n * tread) / 2)], [0.35, (Y1 + 0.5) / 2, (n * tread) / 2])
+    }
   }
 
   // ---- 婦女院 ----
@@ -614,11 +676,11 @@ function courts(p: Parts) {
     p.box([a0, Y1 + 8, zo - sgn * T / 2], [(wcMid - gateW / 2 - wx0) / 2, 8, T / 2])
     p.box([a1, Y1 + 8, zo - sgn * T / 2], [(wx1 - wcMid - gateW / 2) / 2, 8, T / 2])
     // 門樓
-    gateHouse(f, g, wcMid, zo + sgn * 0.6, 0, Y1, gateW, gateH)
+    gateHouse(p, f, g, wcMid, zo + sgn * 0.6, 0, Y1, gateW, gateH)
   }
   p.box([wx1 - T / 2, Y1 + 8, -(wz + gateW / 2) / 2], [T / 2, 8, (wz - gateW / 2) / 2])
   p.box([wx1 - T / 2, Y1 + 8, (wz + gateW / 2) / 2], [T / 2, 8, (wz - gateW / 2) / 2])
-  gateHouse(f, g, wx1 + 0.6, 0, Math.PI / 2, Y1, gateW, gateH)
+  gateHouse(p, f, g, wx1 + 0.6, 0, Math.PI / 2, Y1, gateW, gateH)
   // 東門的哥林多銅門扇（約瑟夫：比包金的門更貴重；是否即「美門」有爭議）
   for (const sgn of [-1, 1]) bz.box(wx1 - T - 0.1, Y1, sgn * (gateW / 2 + 1.3), 0.12, gateH - 0.2, 2.6, '#e0a868', -sgn * 0.25)
 
@@ -633,7 +695,11 @@ function courts(p: Parts) {
     const L = Math.hypot(bx2 - ax, bz2 - az)
     const dx = (bx2 - ax) / L
     const dz = (bz2 - az) / L
-    for (let u = 2.5; u < L; u += 4.6) {
+    const nCol = Math.floor(L / 4.6)
+    const sp = L / nCol
+    for (let k = 0; k <= nCol; k++) {
+      const u = k * sp
+      if (Math.abs(u - L / 2) < 3.4) continue // 門的正前方不放柱子
       const x = ax + dx * u
       const z = az + dz * u
       p.columns.court.push({ x, y: Y1, z, h: galH - 1 })
@@ -681,14 +747,29 @@ function courts(p: Parts) {
   const tr = 0.62
   const r0 = 4.5
   for (let i = 0; i < n15; i++) halfDisc(f, nx, 0, r0 + (n15 - i) * tr, Y1, Y1 + (i + 1) * ((Y2 - Y1) / n15), i % 2 ? '#efe7d6' : '#f6f0e3')
-  {
+  // 碰撞：每一級一個半圓凸包（與畫面的台階一致）
+  for (let i = 0; i < n15; i++) {
     const pts: number[] = []
-    const R1 = r0 + n15 * tr
-    for (let i = 0; i <= 12; i++) {
-      const a = -Math.PI / 2 + (i / 12) * Math.PI
-      pts.push(nx + Math.cos(a) * R1, Y1 - 1, Math.sin(a) * R1, nx + Math.cos(a) * R1, Y1, Math.sin(a) * R1, nx + Math.cos(a) * r0, Y2, Math.sin(a) * r0)
+    const R = r0 + (n15 - i) * tr
+    const yt = Y1 + (i + 1) * ((Y2 - Y1) / n15)
+    for (let k = 0; k <= 20; k++) {
+      const a = -Math.PI / 2 + (k / 20) * Math.PI
+      pts.push(nx + Math.cos(a) * R, Y1 - 0.5, Math.sin(a) * R, nx + Math.cos(a) * R, yt, Math.sin(a) * R)
     }
+    for (const zz of [-R, R]) pts.push(nx - 1, Y1 - 0.5, zz, nx - 1, yt, zz)
     p.cols.push({ k: 'hull', pts })
+  }
+  // 唱詩的利未人站的台階前緣線腳
+  for (let i = 0; i < n15; i++) {
+    const R = r0 + (n15 - i) * tr
+    const yt = Y1 + (i + 1) * ((Y2 - Y1) / n15)
+    const col = f.color('#fbf7ee')
+    for (let k = 0; k < 20; k++) {
+      const a0 = -Math.PI / 2 + (k / 20) * Math.PI
+      const a1 = -Math.PI / 2 + ((k + 1) / 20) * Math.PI
+      const am = (a0 + a1) / 2
+      f.quad([nx + Math.cos(a1) * (R + 0.03), yt - 0.06, Math.sin(a1) * (R + 0.03)], [nx + Math.cos(a0) * (R + 0.03), yt - 0.06, Math.sin(a0) * (R + 0.03)], [nx + Math.cos(a0) * (R + 0.03), yt + 0.005, Math.sin(a0) * (R + 0.03)], [nx + Math.cos(a1) * (R + 0.03), yt + 0.005, Math.sin(a1) * (R + 0.03)], [Math.cos(am), 0, Math.sin(am)], col, yt)
+    }
   }
 
   // ---- 內院（祭司院＋以色列人院）----
@@ -706,7 +787,7 @@ function courts(p: Parts) {
   p.box([ax1, Y1 + 8, -(az + nGateW / 2) / 2], [TA / 2, 9, (az - nGateW / 2) / 2])
   p.box([ax1, Y1 + 8, (az + nGateW / 2) / 2], [TA / 2, 9, (az - nGateW / 2) / 2])
   // 尼迦挪門樓＋銅門扇
-  gateHouse(f, g, ax1 + TA / 2 + 0.5, 0, Math.PI / 2, Y2, nGateW, nGateH, 30)
+  gateHouse(p, f, g, ax1 + TA / 2 + 0.5, 0, Math.PI / 2, Y2, nGateW, nGateH, 30, Y1)
   for (const sgn of [-1, 1]) bz.box(ax1 - TA / 2 - 0.15, Y2, sgn * (nGateW / 2 + 1.3), 0.14, nGateH - 0.15, 2.6, '#f0b870', sgn * 0.3)
   // 北、南、西牆（外面從赫爾起算）
   for (const sgn of [-1, 1]) {
@@ -717,7 +798,12 @@ function courts(p: Parts) {
     // 三座門樓（米多特 1:4–5；不能通行）
     for (const k of [0.22, 0.5, 0.78]) {
       const gx = ax0 + (ax1 - ax0) * k
-      gateHouse(f, g, gx, sgn * (az + 0.6), 0, Y1, nGateW, nGateH)
+      gateHouse(p, f, g, gx, sgn * (az + 0.6), 0, Y1, nGateW, nGateH)
+      // 關著的門扇（這些門通往內院的高處，玩家不能從這裡進去）
+      for (const k of [-1, 1]) {
+        bz.box(gx + k * nGateW / 4, Y1, sgn * (az + 0.05), nGateW / 2 - 0.04, nGateH, 0.1, '#b98a52')
+        for (const yy of [0.3, 0.5, 0.7]) bz.box(gx + k * nGateW / 4, Y1 + nGateH * yy, sgn * (az + 0.11), nGateW / 2 - 0.3, 0.12, 0.04, '#d8a868')
+      }
       dk.box(gx, Y1, sgn * (az + 0.03), nGateW, nGateH, 0.05, '#2d241b')
     }
   }
@@ -785,13 +871,23 @@ function courts(p: Parts) {
 }
 
 /** 門樓：門洞兩側的高塔、頂上的線腳（rot = 0 時正面朝 z） */
-function gateHouse(f: GB, g: GB, x: number, z: number, rot: number, y0: number, gw: number, gh: number, top = 24) {
+function gateHouse(p: Parts, f: GB, g: GB, x: number, z: number, rot: number, y0: number, gw: number, gh: number, top = 24, yTower = y0) {
   const cs = Math.cos(rot)
   const sn = Math.sin(rot)
   const P = (u: number, v: number): [number, number] => [x + u * cs + v * sn, z - u * sn + v * cs]
   for (const s of [-1, 1]) {
     const [px, pz] = P(s * (gw / 2 + 2.2), 0)
-    f.box(px, y0, pz, 4.4, top - y0, 3.4, '#f2ebdc', rot)
+    f.box(px, yTower, pz, 4.4, top - yTower, 3.4, '#f2ebdc', rot)
+    p.box([px, (yTower + top) / 2, pz], [2.2, (top - yTower) / 2, 1.7], rot)
+    // 門樓的壁柱與柱頭線腳
+    for (const e2 of [-1, 1]) {
+      const [qx, qz] = P(s * (gw / 2 + 2.2) + e2 * 1.75, 0)
+      const [ox, oz] = [-sn * 1.78, -cs * 1.78]
+      for (const k of [1, -1]) {
+        f.box(qx + ox * k, yTower, qz + oz * k, 0.7, top - yTower - 1.2, 0.12, '#f7f1e4', rot)
+        f.box(qx + ox * k, top - 1.2, qz + oz * k, 0.95, 0.35, 0.2, '#fbf6ea', rot)
+      }
+    }
   }
   const [lx, lz] = P(0, 0)
   f.box(lx, y0 + gh, lz, gw + 0.2, top - y0 - gh, 3.4, '#f2ebdc', rot)
@@ -850,8 +946,27 @@ function temple(p: Parts) {
   for (let xx = -24; xx < 55; xx += 4)
     for (const zz of [-33, 33]) (zz > 0 ? cut : f).cyl(cx(xx), y + 90 * C, cz(zz), 0.08, 2, '#f0c560', 4, 0.01)
   g.box(cx(73) + 0.05, y + 40 * C, 0, 0.1, 1.5 * C, 22 * C, '#f0c35a')
-  // 入口上方的楣石（裝飾）
-  f.box(cx(70.5), y + 40 * C - 0.5, 0, 5 * C, 0.5, 20 * C, '#efe5cf')
+  // 入口上方的楣石：五根層層加長的橡木樑，中間隔著石層（米多特 3:7）
+  for (let k = 0; k < 5; k++) {
+    const wz = (20 + 2 + k * 2) * C
+    p.get('wood').box(cx(72.2), y + (40 + k * 2.2) * C, 0, 1.6 * C, 1.1 * C, wz, '#6a4a2e')
+    f.box(cx(72.2), y + (41.1 + k * 2.2) * C, 0, 1.4 * C, 1.1 * C, wz - 0.4, '#efe5cf')
+  }
+  // 正面的四根半露的哥林多柱（以博模型、Ritmeyer 的復原都有；屬重建推測）與檐部
+  for (const zz of [-42, -15, 15, 42]) p.columns.facade.push({ x: cx(73) + 0.2, y, z: cz(zz), h: 88 * C })
+  for (const [b, sgn] of [
+    [f, -1],
+    [cut, 1],
+  ] as [GB, number][]) {
+    const zc = cz((sgn * 50) / 2)
+    b.box(cx(73) + 0.4, y + 88 * C, zc, 1.6, 2.6 * C, 50 * C, '#f7f1e4')
+    g.box(cx(73) + 1.25, y + 90.6 * C, zc, 0.1, 3.4 * C, 50 * C, '#f0c35a')
+    cornice(b, cx(73) + 0.6, y + 94 * C, zc, 50 * C, Math.PI / 2, 1, 2.4)
+    // 殿身兩側頂上的檐口
+    cornice(b, cx(15), y + 88 * C, cz(sgn * HB), 82 * C, 0, sgn as 1 | -1, 1.6, false)
+    // 柱礎下的台座
+    b.box(cx(73) + 0.6, y, zc, 2.0, 2.2 * C, 50 * C, '#efe5cf')
+  }
 
   // ---- 門廊內：聖所門框、金門扇、金葡萄樹、幔子 ----
   g.box(cx(57) + 0.08, y, cz(-5.6), 0.16, 20 * C, 0.6, '#f0c35a')

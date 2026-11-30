@@ -64,7 +64,7 @@ export function HerodLights() {
           <meshBasicMaterial color="#b49a78" />
         </mesh>
       </Environment>
-      <hemisphereLight args={['#c2d4ee', '#a4825a', 0.3]} />
+      <hemisphereLight args={['#c2d4ee', '#a4825a', 0.42]} />
       <directionalLight
         ref={sun}
         intensity={3.3}
@@ -210,7 +210,26 @@ function mergeSimple(gs: THREE.BufferGeometry[]) {
   return out
 }
 
+/**
+ * 柱子：每 24 根一組一個 InstancedMesh（有正確的包圍球、會做視錐剔除），
+ * 看不到的那幾面柱廊不畫、也不進陰影圖（以前整排 450 根柱子每一格都畫兩次）。
+ */
 function Columns({ spots, geo, H, material, shadow = true }: { spots: ColumnSpot[]; geo: THREE.BufferGeometry; H: number; material: THREE.Material; shadow?: boolean }) {
+  const chunks = useMemo(() => {
+    const out: ColumnSpot[][] = []
+    for (let i = 0; i < spots.length; i += 24) out.push(spots.slice(i, i + 24))
+    return out
+  }, [spots])
+  return (
+    <>
+      {chunks.map((c, i) => (
+        <ColumnChunk key={i} spots={c} base={i * 24} geo={geo} H={H} material={material} shadow={shadow} />
+      ))}
+    </>
+  )
+}
+
+function ColumnChunk({ spots, base, geo, H, material, shadow }: { spots: ColumnSpot[]; base: number; geo: THREE.BufferGeometry; H: number; material: THREE.Material; shadow: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null)
   useEffect(() => {
     const m = ref.current
@@ -218,15 +237,15 @@ function Columns({ spots, geo, H, material, shadow = true }: { spots: ColumnSpot
     const o = new THREE.Object3D()
     spots.forEach((s, i) => {
       o.position.set(s.x, s.y, s.z)
-      o.rotation.y = (i * 0.37) % 1
+      o.rotation.y = ((base + i) * 0.37) % 1
       o.scale.set(1, s.h / H, 1)
       o.updateMatrix()
       m.setMatrixAt(i, o.matrix)
     })
     m.instanceMatrix.needsUpdate = true
     m.computeBoundingSphere()
-  }, [spots, H])
-  return <instancedMesh ref={ref} args={[geo, material, spots.length]} castShadow={shadow} receiveShadow frustumCulled={false} />
+  }, [spots, H, base])
+  return <instancedMesh ref={ref} args={[geo, material, spots.length]} castShadow={shadow} receiveShadow />
 }
 
 /* ---------------- 地形 ---------------- */
@@ -322,9 +341,10 @@ export function Architecture({ built }: { built: Built }) {
   const cols = built.parts.columns
   const geos = useMemo(
     () => ({
-      royal: columnGeo(0.75, 10.6, true, isTouch ? 12 : 18),
-      portico: columnGeo(0.55, 25 * C, true, 10),
+      royal: columnGeo(0.75, 10.6, true, isTouch ? 10 : 14),
+      portico: columnGeo(0.55, 25 * C, true, isTouch ? 8 : 10),
       court: columnGeo(0.45, 8, false, 10),
+      facade: columnGeo(1.9, 88 * C, true, 16),
     }),
     [],
   )
@@ -344,6 +364,7 @@ export function Architecture({ built }: { built: Built }) {
       <Columns spots={cols.royal} geo={geos.royal} H={10.6} material={marble} />
       <Columns spots={cols.portico} geo={geos.portico} H={25 * C} material={marble} />
       <Columns spots={cols.court} geo={geos.court} H={8} material={marble} />
+      <Columns spots={cols.facade} geo={geos.facade} H={88 * C} material={marble} />
       <Steles spots={built.parts.steles} />
       <Trees />
       <Terrain />
@@ -483,6 +504,67 @@ export function Sanctuary() {
       </group>
     </group>
   )
+}
+
+/**
+ * 空氣中的塵埃：玩家周圍緩緩飄的細小亮點（逆光時最明顯），晨光斜照下的殿院不再是乾淨的 CG 空氣。
+ * 一次 draw call；跟著鏡頭換位置（環繞取模），不會一下子全部消失。
+ */
+export function Dust({ count = 700 }: { count?: number }) {
+  const ref = useRef<THREE.Points>(null)
+  const { geo, mat } = useMemo(() => {
+    const g = new THREE.BufferGeometry()
+    const p = new Float32Array(count * 3)
+    const sd = new Float32Array(count)
+    for (let i = 0; i < count; i++) {
+      p[i * 3] = Math.random() * 36
+      p[i * 3 + 1] = Math.random() * 14
+      p[i * 3 + 2] = Math.random() * 36
+      sd[i] = Math.random()
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3))
+    g.setAttribute('aSeed', new THREE.BufferAttribute(sd, 1))
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5)
+    const m = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uSun: { value: SUN_DIR.clone() } },
+      vertexShader: `
+        attribute float aSeed;
+        uniform float uTime; uniform vec3 uCam; uniform vec3 uSun;
+        varying float vA;
+        void main(){
+          vec3 p = position + vec3(sin(uTime*0.07 + aSeed*40.0)*2.0, uTime*0.05*(0.3+aSeed), cos(uTime*0.05 + aSeed*30.0)*2.0);
+          vec3 box = vec3(36.0, 14.0, 36.0);
+          vec3 base = uCam - vec3(18.0, 4.0, 18.0);
+          p = base + mod(p - base, box);
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          float d = -mv.z;
+          // 朝太陽方向看（逆光）時較亮；邊界淡出
+          vec3 vd = normalize(p - uCam);
+          float back = pow(max(0.0, dot(vd, uSun)), 3.0);
+          vec3 q = (p - base) / box;
+          float edge = smoothstep(0.0, 0.12, q.x) * smoothstep(1.0, 0.88, q.x) * smoothstep(0.0, 0.12, q.z) * smoothstep(1.0, 0.88, q.z) * smoothstep(1.0, 0.8, q.y);
+          vA = (0.18 + 0.8 * back) * edge * (0.5 + 0.5 * sin(uTime * (0.6 + aSeed) + aSeed * 20.0));
+          gl_PointSize = clamp(26.0 / d, 1.0, 5.0);
+        }`,
+      fragmentShader: `
+        varying float vA;
+        void main(){
+          vec2 c = gl_PointCoord - 0.5;
+          float a = smoothstep(0.5, 0.0, length(c)) * vA;
+          gl_FragColor = vec4(vec3(1.0, 0.9, 0.72) * a * 0.55, a);
+        }`,
+    })
+    return { geo: g, mat: m }
+  }, [count])
+  useFrame((state) => {
+    mat.uniforms.uTime.value = state.clock.elapsedTime
+    mat.uniforms.uCam.value.copy(state.camera.position)
+  })
+  return <points ref={ref} geometry={geo} material={mat} frustumCulled={false} userData={{ noPathTrace: true }} />
 }
 
 /** 祭壇上的火與煙 */

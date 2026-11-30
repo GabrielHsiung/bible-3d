@@ -13,8 +13,9 @@ import { Effects } from '../../components/Render'
 import { AudioDriver, QualityManager } from '../../experience/Runtime'
 import { useShell } from '../../game/shell'
 import type { SceneProps } from '../../game/scenes'
-import { AltarFire, Architecture, HerodLights, Sanctuary, useBuilt } from './World'
-import { Crowd, Market, People, Treasury } from './life'
+import { AltarFire, Architecture, Dust, HerodLights, Sanctuary, useBuilt } from './World'
+import { Market, People, Treasury } from './life'
+import { Crowd } from './crowd'
 import { HerodPlayer } from './Player'
 import { HerodHUD } from './HUD'
 import { useH } from './state'
@@ -36,7 +37,10 @@ function ReadySignal({ onReady }: { onReady?: () => void }) {
 function InfoHook() {
   const gl = useThree((s) => s.gl)
   useEffect(() => {
-    ;(window as unknown as { __herodInfo: () => unknown }).__herodInfo = () => ({ ...gl.info.render })
+    const w = window as unknown as { __herodInfo: () => unknown; __herodGo: (at: [number, number, number], look: [number, number, number]) => void }
+    w.__herodInfo = () => ({ ...gl.info.render })
+    // 測試用：傳送到任意位置並看向某點（截圖腳本使用）
+    w.__herodGo = (at, look) => useH.getState().go(at, look)
   }, [gl])
   return null
 }
@@ -77,6 +81,7 @@ function World({ background, chapter }: { background: boolean; chapter?: number 
       <Treasury />
       <Market />
       <Crowd />
+      <Dust count={useStore.getState().quality === 'low' ? 300 : 700} />
       <People chapter={chapter} />
       <HerodPlayer background={background} />
     </>
@@ -129,7 +134,7 @@ export default function HerodScene({ mode, chapter, paused, background, onReady 
         const d = drag.current
         if (!d || d.id !== e.pointerId) return
         input.yaw -= (e.clientX - d.x) * 0.006
-        input.pitch = Math.min(1.25, Math.max(-0.2, input.pitch + (e.clientY - d.y) * 0.004))
+        input.pitch = Math.min(1.25, Math.max(-0.45, input.pitch + (e.clientY - d.y) * 0.004))
         d.x = e.clientX
         d.y = e.clientY
         input.lastLook = performance.now()
