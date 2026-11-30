@@ -6,6 +6,10 @@ import { Person, STYLES, type Action, type Carry, type PersonStyle } from './Per
 import { peopleMaterials } from './people/materials'
 import { quern, seatStone, waterJar, woodPile } from './people/props'
 import { animateSheep, makeSheep, type SheepKind } from './people/sheep'
+import { breadStack, censerCoals, censerPan, dutyMats, incenseCup, oilJug, scroll, scrollSheet, silverTrumpet, tray } from './people/duties'
+
+/** J-5 職分用的手持道具（掛在人物的群組上，依動作出現） */
+type Held = 'trumpet' | 'bread' | 'oil' | 'censer' | 'scroll'
 
 /* =====================================================================
  * 腳本：每個 NPC 有一串動作（走到某點／原地做某事），依共同時鐘循環。
@@ -14,8 +18,8 @@ import { animateSheep, makeSheep, type SheepKind } from './people/sheep'
  * ===================================================================== */
 type P2 = [number, number]
 type Seg =
-  | { to: P2; speed?: number; act?: Action; carry?: Carry }
-  | { act: Action; dur: number; face?: P2 | number; carry?: Carry }
+  | { to: P2; speed?: number; act?: Action; carry?: Carry; held?: Held }
+  | { act: Action; dur: number; face?: P2 | number; carry?: Carry; held?: Held }
 
 interface Key {
   t0: number
@@ -26,6 +30,7 @@ interface Key {
   speed: number
   act: Action
   carry: Carry
+  held: Held | null
 }
 
 interface Script {
@@ -44,18 +49,18 @@ function compile(start: P2, segs: Seg[], startYaw = 0, pad = 0): Script {
       const d = Math.hypot(s.to[0] - pos[0], s.to[1] - pos[1])
       const dur = Math.max(d / sp, 0.05)
       if (d > 0.01) yaw = Math.atan2(s.to[0] - pos[0], s.to[1] - pos[1])
-      keys.push({ t0: t, t1: t + dur, from: pos, to: s.to, yaw, speed: sp, act: s.act ?? 'walk', carry: s.carry ?? null })
+      keys.push({ t0: t, t1: t + dur, from: pos, to: s.to, yaw, speed: sp, act: s.act ?? 'walk', carry: s.carry ?? null, held: s.held ?? null })
       t += dur
       pos = s.to
     } else {
       if (typeof s.face === 'number') yaw = s.face
       else if (s.face) yaw = Math.atan2(s.face[0] - pos[0], s.face[1] - pos[1])
-      keys.push({ t0: t, t1: t + s.dur, from: pos, to: pos, yaw, speed: 0, act: s.act, carry: s.carry ?? null })
+      keys.push({ t0: t, t1: t + s.dur, from: pos, to: pos, yaw, speed: 0, act: s.act, carry: s.carry ?? null, held: s.held ?? null })
       t += s.dur
     }
   }
   if (pad > t) {
-    keys.push({ t0: t, t1: pad, from: pos, to: pos, yaw, speed: 0, act: 'idle', carry: null })
+    keys.push({ t0: t, t1: pad, from: pos, to: pos, yaw, speed: 0, act: 'idle', carry: null, held: null })
     t = pad
   }
   return { keys, total: t }
@@ -71,7 +76,7 @@ function sample(sc: Script, time: number) {
       break
     }
   const f = k.t1 > k.t0 ? (t - k.t0) / (k.t1 - k.t0) : 1
-  return { x: k.from[0] + (k.to[0] - k.from[0]) * f, z: k.from[1] + (k.to[1] - k.from[1]) * f, yaw: k.yaw, speed: k.speed, act: k.act, carry: k.carry, t }
+  return { x: k.from[0] + (k.to[0] - k.from[0]) * f, z: k.from[1] + (k.to[1] - k.from[1]) * f, yaw: k.yaw, speed: k.speed, act: k.act, carry: k.carry, held: k.held, t }
 }
 
 /** 腳本總長（給同步用） */
@@ -90,8 +95,49 @@ type Registry = Map<string, Live>
 
 const clock = { t: 0 }
 
+/** 手持道具在人物本地座標的位置（人物面向 +z；高度以約 1.7 公尺的成人為準） */
+const HELD_AT: Record<Held, { p: [number, number, number]; r: [number, number, number] }> = {
+  trumpet: { p: [0.0, 1.53, 0.1], r: [0.22, 0, 0] },
+  bread: { p: [0, 1.02, 0.4], r: [0, 0, 0] },
+  oil: { p: [-0.06, 1.28, 0.42], r: [0.3, 0, 0] },
+  censer: { p: [0, 1.0, 0.42], r: [0, 0, 0] },
+  scroll: { p: [0.18, 1.1, 0.3], r: [-0.9, 0.3, 0] },
+}
+
+function HeldProp({ kind }: { kind: Held }) {
+  const m = dutyMats()
+  const at = HELD_AT[kind]
+  return (
+    <group position={at.p} rotation={at.r}>
+      {kind === 'trumpet' && <mesh geometry={silverTrumpet()} material={m.silver} castShadow />}
+      {kind === 'bread' && (
+        <>
+          <mesh geometry={tray()} material={m.gold} castShadow />
+          <mesh geometry={breadStack()} material={m.bread} castShadow />
+          <mesh geometry={incenseCup()} material={m.gold} position={[0, 0.26, 0]} />
+        </>
+      )}
+      {kind === 'oil' && <mesh geometry={oilJug()} material={m.gold} castShadow />}
+      {kind === 'censer' && (
+        <>
+          <mesh geometry={censerPan()} material={m.gold} castShadow />
+          <mesh geometry={censerCoals()} material={m.coals} />
+        </>
+      )}
+      {kind === 'scroll' && (
+        <>
+          <mesh geometry={scroll()} material={m.wood} rotation={[Math.PI / 2, 0, 0]} />
+          <mesh geometry={scrollSheet()} material={m.parchment} rotation={[-Math.PI / 2, 0, 0]} />
+        </>
+      )}
+    </group>
+  )
+}
+
 function Actor({ a, reg }: { a: ActorDef; reg: Registry }) {
   const g = useRef<THREE.Group>(null)
+  const holds = useMemo(() => [...new Set(a.script.keys.map((k) => k.held).filter(Boolean))] as Held[], [a.script])
+  const heldRefs = useRef<Partial<Record<Held, THREE.Group | null>>>({})
   const speed = useRef(0)
   const act = useRef<Action>('idle')
   const carry = useRef<Carry>(null)
@@ -109,11 +155,20 @@ function Actor({ a, reg }: { a: ActorDef; reg: Registry }) {
     speed.current = s.speed
     act.current = s.act === 'walk' && s.speed === 0 ? 'idle' : s.act
     carry.current = s.carry
+    for (const h of holds) {
+      const o = heldRefs.current[h]
+      if (o) o.visible = s.held === h
+    }
     reg.set(a.id, { x: s.x, z: s.z, yaw: yaw.current, speed: s.speed })
   })
   return (
     <group ref={g}>
       <Person style={a.style} seed={a.seed} speedRef={speed} actionRef={act} carryRef={carry} detail={a.detail ?? 'auto'} />
+      {holds.map((h) => (
+        <group key={h} ref={(o) => (heldRefs.current[h] = o)} visible={false}>
+          <HeldProp kind={h} />
+        </group>
+      ))}
     </group>
   )
 }
@@ -308,7 +363,8 @@ function clearSpot(tents: { x: number; z: number; s: number }[], p: P2, r = 0.8)
 /* =====================================================================
  * 場景：院子裡的祭司、帶羊羔來獻祭的以色列人、營地的日常
  * ===================================================================== */
-export function NPCs({ C }: { C: number }) {
+/** hide：故事章節自己演的人物（例如第 2 章的亞倫與獻祭的家庭），這裡就不放重複的 NPC */
+export function NPCs({ C, hide }: { C: number; hide?: string[] }) {
   const reg = useMemo<Registry>(() => new Map(), [])
   const mats = useMemo(() => peopleMaterials(), [])
   const c = (x: number, z: number): P2 => [x * C, z * C]
@@ -393,6 +449,9 @@ export function NPCs({ C }: { C: number }) {
       { act: 'idle', dur: 9, face: E },
       { act: 'pray', dur: 6, face: W },
       { act: 'idle', dur: 5, face: c(14, 4) },
+      // 為百姓祝福：向東舉起雙手（民 6:22–27；利 9:22）
+      { act: 'bless', dur: 9, face: E },
+      { act: 'idle', dur: 4, face: E },
     ])
     // 守門的利未人（民 3:38；代上 9:19）
     add('guard', STYLES.levite, 61, c(53, -11.5), [
@@ -410,6 +469,58 @@ export function NPCs({ C }: { C: number }) {
       { to: logStart },
       { act: 'bend', dur: 2.5 },
       { act: 'idle', dur: 0.8, carry: 'wood' },
+    ])
+
+    // ---- J-5 祭司的職分（說明卡見 src/data/tabernacle.ts 的 DUTIES） ----
+    const S = 0
+    const Nf = Math.PI
+    // 聖所：整理燈臺（利 24:2–4）
+    add('lampPriest', STYLES.priest, 151, c(-10, 1.4), [
+      { act: 'reach', dur: 6, face: S, held: 'oil' },
+      { act: 'idle', dur: 2.5, face: S, held: 'oil' },
+      { to: c(-11.4, 1.5), speed: 0.5, held: 'oil' },
+      { act: 'reach', dur: 5, face: S, held: 'oil' },
+      { to: c(-8.6, 1.5), speed: 0.5, held: 'oil' },
+      { act: 'reach', dur: 5, face: S, held: 'oil' },
+      { to: c(-10, 1.4), speed: 0.5, held: 'oil' },
+    ])
+    // 聖所：更換陳設餅（利 24:5–9）
+    add('breadPriest', STYLES.priest, 153, c(-10, -1.3), [
+      { act: 'offer', dur: 7, face: Nf, held: 'bread' },
+      { act: 'idle', dur: 3, face: Nf },
+      { to: c(-6, -1.6), speed: 0.6 },
+      { act: 'idle', dur: 3, face: W },
+      { to: c(-10, -1.3), speed: 0.6, act: 'offer', held: 'bread' },
+    ])
+    // 聖所：燒香（出 30:7–8）
+    add('incensePriest', STYLES.priest, 155, c(-16.4, -1.3), [
+      { act: 'offer', dur: 6, face: c(-18, 0), held: 'censer' },
+      { act: 'pray', dur: 6, face: c(-18, 0) },
+      { act: 'idle', dur: 3, face: c(-18, 0) },
+    ])
+    // 院門內：吹銀號（民 10:1–10）
+    for (const [id, z, sd] of [['trump1', -7.2, 157], ['trump2', -9.4, 159]] as const)
+      add(id, STYLES.priest, sd, c(46, z), [
+        { act: 'trumpet', dur: 6, face: E, held: 'trumpet' },
+        { act: 'idle', dur: 1.5, face: E },
+        { act: 'trumpet', dur: 5, face: E, held: 'trumpet' },
+        { act: 'idle', dur: 8, face: E },
+      ])
+    // 營地：利未人教導律法（利 10:11；申 33:10）
+    const teach: P2 = [30, -17]
+    add('teacher', STYLES.levite, 161, teach, [{ act: 'teach', dur: 24, face: [teach[0] + 2, teach[1] + 1], held: 'scroll' }])
+    add('listen1', STYLES.israelite1, 163, [teach[0] + 1.6, teach[1] - 0.4], [{ act: 'sit', dur: 24, face: teach }])
+    add('listen2', STYLES.israelite3, 165, [teach[0] + 2.0, teach[1] + 0.9], [{ act: 'sit', dur: 24, face: teach }])
+    add('listen3', STYLES.child, 167, [teach[0] + 1.1, teach[1] + 1.5], [{ act: 'sit', dur: 24, face: teach }])
+    // 營地：祭司察看痲瘋（利 13:2–3）
+    const lep: P2 = [29, 23]
+    add('leperPriest', STYLES.priest, 171, lep, [
+      { act: 'inspect', dur: 9, face: [lep[0] + 0.7, lep[1] + 0.3] },
+      { act: 'idle', dur: 3, face: [lep[0] + 0.7, lep[1] + 0.3] },
+    ])
+    add('leper', STYLES.israelite2, 173, [lep[0] + 0.75, lep[1] + 0.32], [
+      { act: 'lead', dur: 9, face: lep },
+      { act: 'idle', dur: 3, face: lep },
     ])
 
     // ---- 營地 ----
@@ -484,9 +595,11 @@ export function NPCs({ C }: { C: number }) {
 
   return (
     <group>
-      {scene.actors.map((a) => (
-        <Actor key={a.id} a={a} reg={reg} />
-      ))}
+      {scene.actors
+        .filter((a) => !hide?.includes(a.id))
+        .map((a) => (
+          <Actor key={a.id} a={a} reg={reg} />
+        ))}
       <Lamb reg={reg} follow={scene.lambFollow} total={scene.lambTotal} />
       <Flock center={scene.flockC} radius={5} n={11} seed={3} goats={3} />
       {/* 壇旁與門外的木柴堆 */}

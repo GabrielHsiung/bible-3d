@@ -9,7 +9,7 @@ import { useShell } from '../game/shell'
 import { chapterNumeral } from '../game/chapters'
 import { startAudio } from '../audio/ui'
 import { audio } from '../audio'
-import { STORY_CHAPTERS } from './chapter1'
+import { STORY_CHAPTERS } from './registry'
 import { clock, currentStep, nextLine, skipCine, startStory, stopStory, storyAct, useStory } from './engine'
 
 const isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
@@ -21,7 +21,11 @@ export function StoryBoot({ chapter }: { chapter: number }) {
     const ch = STORY_CHAPTERS[chapter]
     if (!ch) return
     const from = qs.has('step') ? Math.max(0, Math.min(ch.steps.length - 1, Number(qs.get('step')) || 0)) : undefined
-    startStory(ch, from)
+    let alive = true
+    // 先載入經文（getVerses），失敗也照樣開始（經文卡會是空的）
+    const go = () => alive && startStory(ch, from)
+    if (ch.prepare) ch.prepare().then(go, go)
+    else go()
     if (qs.has('story')) {
       // 測試用掛鉤（只有網址有 ?story 時）
       ;(window as unknown as Record<string, unknown>).__story = {
@@ -34,7 +38,10 @@ export function StoryBoot({ chapter }: { chapter: number }) {
         skip: () => skipCine(),
       }
     }
-    return () => stopStory()
+    return () => {
+      alive = false
+      stopStory()
+    }
   }, [chapter])
   return null
 }
@@ -91,16 +98,40 @@ function Objective() {
     loop()
     return () => cancelAnimationFrame(raf)
   }, [C])
+  const box = useRef<HTMLDivElement>(null)
+  const open = useStory((s) => s.listOpen)
+  const setOpen = (v: boolean) => useStory.setState(short() ? { listOpen: v, cardOpen: !v } : { listOpen: v })
+  // 經文卡片排在目標清單下面：把清單高度交給 CSS
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const set = () => document.documentElement.style.setProperty('--st-obj-h', `${Math.round(el.getBoundingClientRect().height)}px`)
+    set()
+    const ro = new ResizeObserver(set)
+    ro.observe(el)
+    return () => ro.disconnect()
+  })
   if (!st || phase === 'cine' || phase === 'done') return null
   const showProg = st.goal.kind === 'stay' || (st.goal.kind === 'act' && !!st.goal.hold)
+  // 依 group 分組（沒有 group 的章節每一步自成一列）
+  const groups: { name: string | null; idx: number[] }[] = []
+  ch.steps.forEach((s, i) => {
+    const g = groups[groups.length - 1]
+    if (s.group && g && g.name === s.group) g.idx.push(i)
+    else groups.push({ name: s.group ?? null, idx: [i] })
+  })
+  const mark = (i: number) => (done.includes(ch.steps[i].id) ? 'ok' : i === step ? 'cur' : '')
   return (
-    <div className="ui st-obj">
+    <div className="ui st-obj" ref={box}>
       <div className="st-obj-k">
         第{chapterNumeral(ch.n)}章・{ch.subtitle}
+        <span className="st-count">
+          {done.length} / {ch.steps.length}
+        </span>
       </div>
-      <div className="st-dots" aria-label={`第 ${step + 1} 步，共 ${ch.steps.length} 步`}>
+      <div className="st-dots" aria-hidden>
         {ch.steps.map((s, i) => (
-          <i key={s.id} className={done.includes(s.id) ? 'ok' : i === step ? 'cur' : ''} title={s.title} />
+          <i key={s.id} className={mark(i)} title={s.title} />
         ))}
       </div>
       <div className="st-obj-row">
@@ -120,6 +151,41 @@ function Objective() {
         <div className="st-bar">
           <i style={{ width: `${prog * 100}%` }} />
         </div>
+      )}
+      <button className="st-tg" onClick={() => setOpen(!open)} aria-expanded={open}>
+        {open ? '收起任務清單 ▴' : `任務清單（第 ${step + 1} 步，共 ${ch.steps.length} 步）▾`}
+      </button>
+      {open && (
+        <ol className="st-list">
+          {groups.map((g) =>
+            g.name === null ? (
+              <li key={g.idx[0]} className={mark(g.idx[0])}>
+                <i />
+                {ch.steps[g.idx[0]].title}
+              </li>
+            ) : (
+              <li key={g.name} className={`st-grp${g.idx.includes(step) ? ' cur' : g.idx.every((i) => mark(i) === 'ok') ? ' ok' : ''}`}>
+                <div className="st-grp-h">
+                  <i />
+                  {g.name}
+                  <small>
+                    {g.idx.filter((i) => mark(i) === 'ok').length}/{g.idx.length}
+                  </small>
+                </div>
+                {g.idx.includes(step) && (
+                  <ol>
+                    {g.idx.map((i) => (
+                      <li key={i} className={mark(i)}>
+                        <i />
+                        {ch.steps[i].title}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </li>
+            ),
+          )}
+        </ol>
       )}
     </div>
   )
@@ -183,10 +249,14 @@ function fmtRefs(refs: string[]) {
   return out.join('；')
 }
 
+/** 畫面矮（橫拿的手機、小視窗）：任務清單與經文卡片只展開一個 */
+const short = () => typeof window !== 'undefined' && window.innerHeight < 560
+
 function VerseCard() {
   const step = useStory((s) => s.step)
   const phase = useStory((s) => s.phase)
-  const open = useStory((s) => s.cardOpen)
+  const listOpen = useStory((s) => s.listOpen)
+  const open = useStory((s) => s.cardOpen) && !(listOpen && short())
   const st = currentStep()
   useEffect(() => {
     // 一段時間後自動收起成小標籤
@@ -197,7 +267,7 @@ function VerseCard() {
   const refs = fmtRefs(st.verses.map((v) => v.ref))
   if (!open)
     return (
-      <button className="ui st-card-chip" onClick={() => useStory.setState({ cardOpen: true })}>
+      <button className="ui st-card-chip" onClick={() => useStory.setState(short() ? { cardOpen: true, listOpen: false } : { cardOpen: true })}>
         經文・{refs}
       </button>
     )
@@ -293,6 +363,37 @@ function Done() {
             <small>用時</small>
           </div>
         </div>
+        {ch.table && (
+          <div className="rt-table-wrap">
+            <div className="st-sec">{ch.table.title}</div>
+            <table className="rt-table">
+              <thead>
+                <tr>
+                  {ch.table.head.map((h, i) => (
+                    <th key={i}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {ch.table.rows.map((r) => (
+                  <tr key={r[0]}>
+                    {r.map((c, i) =>
+                      i === 0 ? (
+                        <th key={i} scope="row">
+                          {c.split('\n')[0]}
+                          <small>{c.split('\n')[1]}</small>
+                        </th>
+                      ) : (
+                        <td key={i}>{c}</td>
+                      ),
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {ch.table.note && <p className="rt-table-note">{ch.table.note}</p>}
+          </div>
+        )}
         <div className="st-codex">
           <div className="st-sec">圖鑑新增</div>
           <div className="st-tags">

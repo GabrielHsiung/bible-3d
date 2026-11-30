@@ -7,6 +7,7 @@
  * 對白是本作的創作（經文沒有記載的對話），以旁白／人物名標示，和經文引文分開。
  */
 import exodus from '../data/exodus.json'
+import { getVerses } from '../data/bible'
 import type { Cine, Line, StoryChapter, Verse } from './types'
 
 const ex = exodus as Record<string, string>
@@ -171,9 +172,14 @@ export const CHAPTER1: StoryChapter = {
   codex: ['gate', 'court', 'laver', 'altar', 'door', 'tent', 'lampstand', 'table', 'incense', 'veil'],
   next: {
     n: 2,
-    title: '榮光充滿',
-    teaser: '會幕立起的那一天，摩西照耶和華所吩咐的完了工。雲彩降下，十二支派依次在四圍安營——你會在營地裡親眼看見。',
-    verse: { ref: '出 40:34', text: ex['40:34'] },
+    title: '五種祭',
+    teaser: '一家以色列人牽著牲畜來到會幕：燔祭、素祭、平安祭、贖罪祭、贖愆祭。這一次，由你來接待他們，照著條例一樣一樣地獻。',
+    verse: { ref: '利 7:37', text: '' },
+  },
+  // 下一章預告的經文用 getVerses() 載入（和合本）
+  prepare: async () => {
+    const v = await getVerses('利 7:37')
+    if (v[0] && CHAPTER1.next) CHAPTER1.next.verse = v[0]
   },
   steps: [
     {
@@ -285,4 +291,3 @@ export const CHAPTER1: StoryChapter = {
   ],
 }
 
-export const STORY_CHAPTERS: Record<number, StoryChapter> = { 1: CHAPTER1 }

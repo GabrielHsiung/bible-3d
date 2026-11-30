@@ -199,3 +199,69 @@ export function verses(ref: string): { ref: string; text: string }[] {
 export function fmtRefs(refs: string[]) {
   return '出埃及記 ' + refs.join('、')
 }
+
+/* =====================================================================
+ * 自由探索的器具清單：每件器具怎樣算「看過」（至聖所走不進去，改在幔子前看）
+ * ===================================================================== */
+export const VISIT_HOW: Record<string, string> = {
+  gate: '走到院子東面的門簾',
+  court: '沿著帷子走到院子的北邊',
+  altar: '走近燔祭壇',
+  laver: '走近洗濯盆',
+  door: '走到帳幕的門簾前',
+  tent: '繞到帳幕的南面看豎板與幕幔',
+  table: '進聖所，北面的桌子',
+  lampstand: '進聖所，南面的燈臺',
+  incense: '走到幔子前的金香壇',
+  veil: '走到香壇後面，在幔子前站一會兒',
+  ark: '在幔子前按「剖面」，看至聖所裡的法櫃',
+}
+
+/* =====================================================================
+ * B-6 法櫃裡有什麼（經文卡片的附加段落）
+ * ===================================================================== */
+export interface ArkThing {
+  name: string
+  refs: string
+  confidence: Confidence
+  note: string
+}
+export const ARK_CONTENTS: ArkThing[] = [
+  { name: '兩塊法版（十條誡）', refs: '出 25:16; 申 10:1-5', confidence: 'text', note: '摩西照吩咐把第二次鑿的兩塊石版放在櫃裡。石版的大小與形狀經文沒有記載，模型是推測。' },
+  { name: '盛嗎哪的金罐', refs: '出 16:33-34', confidence: 'text', note: '出埃及記說「放在法櫃前」；希伯來書 9:4 說在櫃裡。罐子的樣式是推測。' },
+  { name: '亞倫發過芽的杖', refs: '民 17:10', confidence: 'text', note: '民數記說「放在法櫃前」；希伯來書 9:4 說在櫃裡。杖上的杏花與花苞照民 17:8。' },
+]
+export const ARK_NOTES: { title: string; refs: string; confidence: Confidence; note: string }[] = [
+  { title: '兩處記載', refs: '王上 8:9; 來 9:4', confidence: 'text', note: '所羅門把約櫃抬進聖殿時，「櫃裡惟有兩塊石版」；希伯來書則列出金罐、杖和約版。可能是不同時期的情形（金罐與杖後來不在了），也可能「在法櫃前」與「在櫃裡」指的是同一個存放處——兩說並存。' },
+  { title: '不能打開', refs: '撒下 6:6-7; 民 4:15', confidence: 'text', note: '連抬法櫃的哥轄子孫都不可摸聖物；烏撒伸手扶約櫃就死了。所以這裡不讓你打開，只在剖面模式用「透視」說明裡面放了什麼。' },
+  { title: '擺放方向', refs: '王上 8:8', confidence: 'infer', note: '本作讓法櫃長邊東西向、槓頭朝東伸向幔子（照「槓頭在聖所可以看見」的傳統解釋）。另一派重建讓長邊南北向、正面朝東——兩者都是推測。' },
+]
+
+/* =====================================================================
+ * J-5 祭司與利未人的職分：場景中 NPC 的位置（肘）與靠近時的說明卡
+ * ===================================================================== */
+export interface Duty {
+  id: string
+  title: string
+  who: string
+  /** 位置（肘；meters = true 時是公尺，營地裡的位置不隨肘的標準縮放） */
+  pos: [number, number]
+  meters?: boolean
+  /** 觸發半徑（肘） */
+  radius: number
+  refs: string
+  note: string
+  confidence: Confidence
+}
+export const DUTIES: Duty[] = [
+  { id: 'daily', title: '每天早晚的燔祭', who: '祭司', pos: [23, -8.5], radius: 4, refs: '出 29:38-39; 民 28:3-4', confidence: 'text', note: '每天兩隻一歲的公羊羔，早晨一隻、黃昏一隻，作常獻的燔祭。百姓帶來的祭物也在這裡交給祭司。' },
+  { id: 'fire', title: '看守壇上的火', who: '祭司', pos: [25, 4], radius: 3.5, refs: '利 6:12-13', confidence: 'text', note: '壇上的火要常常燒著，不可熄滅。祭司每天早晨加柴，收起燔祭的灰（利 6:10–11）。' },
+  { id: 'lamp', title: '整理燈臺', who: '祭司', pos: [-10, 1.4], radius: 2.6, refs: '利 24:2-4; 出 27:20-21', confidence: 'text', note: '從晚上到早晨經理這燈：剪燈芯、添上搗成的清橄欖油，使燈常常點著。' },
+  { id: 'incense', title: '燒香', who: '祭司', pos: [-16.2, -1.4], radius: 2.4, refs: '出 30:7-8', confidence: 'text', note: '每早晨收拾燈的時候、黃昏點燈的時候，都要在金香壇上燒香。炭火取自燔祭壇。' },
+  { id: 'bread', title: '每安息日更換陳設餅', who: '祭司', pos: [-10, -1.4], radius: 2.6, refs: '利 24:5-9', confidence: 'text', note: '十二個餅擺成兩行，每行六個，上面放淨乳香。每安息日換上新的，換下來的歸亞倫和他子孫在聖處吃。' },
+  { id: 'trumpet', title: '吹銀號', who: '祭司', pos: [46, -7.5], radius: 3.5, refs: '民 10:1-2; 民 10:8; 民 10:10', confidence: 'text', note: '兩枝錘出來的銀號，由亞倫的子孫吹：招聚會眾、叫眾營起行；在節期與月朔獻祭時也要吹。' },
+  { id: 'bless', title: '為百姓祝福', who: '大祭司亞倫', pos: [4, 3.2], radius: 3.2, refs: '民 6:22-27', confidence: 'text', note: '祭司奉耶和華的名為以色列人祝福。舉起雙手的姿勢參利 9:22；手指的形狀是後來的傳統。' },
+  { id: 'teach', title: '教導律法', who: '利未人', pos: [30, -17], meters: true, radius: 5, refs: '利 10:10-11; 申 33:10', confidence: 'text', note: '把聖的、俗的，潔淨的、不潔淨的分別出來，將耶和華的律例教訓百姓。在營地裡坐著講解是本作的想像。' },
+  { id: 'leper', title: '察看痲瘋', who: '祭司', pos: [29, 23], meters: true, radius: 5, refs: '利 13:2-3', confidence: 'text', note: '皮膚上有了災病，要帶到祭司面前。祭司察看後定他潔淨或不潔淨，必要時隔離七天再看。' },
+  { id: 'guard', title: '看守會幕', who: '利未人', pos: [53, -11.5], radius: 3.5, refs: '民 3:7-8; 民 3:38', confidence: 'text', note: '利未人在會幕前守所吩咐的，辦理帳幕的事；摩西、亞倫和他兒子在東邊安營守聖所。' },
+]

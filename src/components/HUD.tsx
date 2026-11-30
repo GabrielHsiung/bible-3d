@@ -1,15 +1,31 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { CONFIDENCE_LABEL, CUBITS, ITEMS, fmtRefs, verses, type Item } from '../data/tabernacle'
+import { ARK_CONTENTS, ARK_NOTES, CONFIDENCE_LABEL, CUBITS, DUTIES, ITEMS, VISIT_HOW, fmtRefs, verses, type Duty, type Item } from '../data/tabernacle'
+import { getVerses, type Verse } from '../data/bible'
+import { inVeilZone, useArkView } from './sacred/Ark'
 import { input, useStore, type Zone } from '../store'
 import { audio } from '../audio'
 import { startAudio } from '../audio/ui'
 import { TOUR } from '../experience/tour'
-import { useShell, CH1_TOTAL } from '../game/shell'
+import { useShell, CH1_TOTAL, markVisited } from '../game/shell'
 import type { ModeId } from '../game/scenes'
 import { StoryHUD, useStoryActive, useStoryCine } from '../story/StoryHUD'
 import { useStory } from '../story/engine'
 
 const isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+
+// 測試用掛鉤（只有網址有 ?rt 時）：傳送（肘）、剖面、視角、跳過進場空拍
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('rt'))
+  (window as unknown as Record<string, unknown>).__rt = {
+    tp: (x: number, z: number) => useStore.getState().teleportTo(x, z),
+    cut: (on: boolean) => useStore.getState().cutaway !== on && useStore.getState().toggleCutaway(),
+    look: (yaw: number, pitch: number) => {
+      input.yaw = yaw
+      input.pitch = pitch
+      input.lastLook = performance.now()
+    },
+    play: () => useStore.getState().setPhase('play'),
+    state: () => ({ phase: useStore.getState().phase, near: useStore.getState().nearId, ark: useArkView.getState().on, visited: useShell.getState().save.visited, p: [input.player.x, input.player.z] }),
+  }
 
 function fmtDim(cubits: number | null, meters: number) {
   if (cubits === null) return '經文未記載'
@@ -124,7 +140,10 @@ function ZoneBanner() {
 
 /* ---------------- 器具的經文卡片（淡入淡出） ---------------- */
 function ItemCard() {
-  const nearId = useStore((s) => s.nearId)
+  const near = useStore((s) => s.nearId)
+  const arkView = useArkView((s) => s.on)
+  // 剖面模式站在幔子前：顯示法櫃（至聖所走不進去）
+  const nearId = arkView ? 'ark' : near
   const open = useStore((s) => s.panelOpen)
   const setPanel = useStore((s) => s.setPanel)
   const cubit = useStore((s) => s.cubit)
@@ -162,6 +181,7 @@ function ItemCard() {
         ))}
       </div>
       <p className="note">{item.note}</p>
+      {item.id === 'ark' && <ArkInside xray={arkView} />}
       <button className="link" onClick={() => setPanel(!open)}>
         {open ? '收起經文 ▴' : '展開經文 ▾'}
       </button>
@@ -177,6 +197,139 @@ function ItemCard() {
       )}
     </div>
   )
+}
+
+/* ---------------- B-6 法櫃裡有什麼 ---------------- */
+/** 依需要載入經文（和合本，getVerses） */
+function useVerses(refs: string | null) {
+  const [vs, setVs] = useState<Verse[]>([])
+  useEffect(() => {
+    if (!refs) return setVs([])
+    let alive = true
+    getVerses(refs).then((v) => alive && setVs(v), () => alive && setVs([]))
+    return () => {
+      alive = false
+    }
+  }, [refs])
+  return vs
+}
+
+function Quote({ refs }: { refs: string }) {
+  const vs = useVerses(refs)
+  if (!vs.length) return null
+  const first = vs[0].ref
+  const last = vs[vs.length - 1].ref.split(':')[1]
+  return (
+    <blockquote>
+      {vs.map((v) => v.text).join('')}
+      <cite>{vs.length > 1 ? `${first}–${last}` : first}</cite>
+    </blockquote>
+  )
+}
+
+function ArkInside({ xray }: { xray: boolean }) {
+  return (
+    <div className="rt-ark">
+      <h4>法櫃裡有什麼</h4>
+      <ul>
+        {ARK_CONTENTS.map((t) => (
+          <li key={t.name}>
+            <b>{t.name}</b>
+            <span className={`badge ${t.confidence}`}>{CONFIDENCE_LABEL[t.confidence]}</span>
+            <p>{t.note}</p>
+            <Quote refs={t.refs} />
+          </li>
+        ))}
+      </ul>
+      {ARK_NOTES.map((n) => (
+        <div key={n.title}>
+          <p>
+            <b>{n.title}</b>
+            <span className={`badge ${n.confidence}`}>{CONFIDENCE_LABEL[n.confidence]}</span>　{n.note}
+          </p>
+          <Quote refs={n.refs} />
+        </div>
+      ))}
+      {xray ? <span className="rt-xray">透視中：櫃身半透明，裡面是兩塊法版、金罐與杖（造型為推測）</span> : <p>在幔子前開「剖面」，可以透視櫃裡的東西。</p>}
+    </div>
+  )
+}
+
+/* ---------------- J-5 祭司職分的說明卡（靠近做事的祭司／利未人） ---------------- */
+function DutyCard() {
+  const C = useStore((s) => CUBITS[s.cubit].meters)
+  const [duty, setDuty] = useState<Duty | null>(null)
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    let raf = 0
+    let cur: Duty | null = null
+    const loop = () => {
+      raf = requestAnimationFrame(loop)
+      let best: Duty | null = null
+      let bd = Infinity
+      for (const d of DUTIES) {
+        const k = d.meters ? 1 : C
+        const dist = Math.hypot(input.player.x - d.pos[0] * k, input.player.z - d.pos[1] * k)
+        if (dist < d.radius * C && dist < bd) {
+          best = d
+          bd = dist
+        }
+      }
+      if (best !== cur) {
+        cur = best
+        setDuty(best)
+      }
+    }
+    loop()
+    return () => cancelAnimationFrame(raf)
+  }, [C])
+  const vs = useVerses(duty && open ? duty.refs : null)
+  if (!duty) return null
+  return (
+    <div className="ui card in rt-duty">
+      <div className="card-head">
+        <div>
+          <div className="card-title">
+            <small>祭司的職分・{duty.who}</small>
+            {duty.title}
+          </div>
+          <div className="card-ref">{duty.refs.replace(/;/g, '；')}</div>
+        </div>
+        <span className={`badge ${duty.confidence}`}>{CONFIDENCE_LABEL[duty.confidence]}</span>
+      </div>
+      <p className="note">{duty.note}</p>
+      <button className="link" onClick={() => setOpen(!open)}>
+        {open ? '收起經文 ▴' : '展開經文 ▾'}
+      </button>
+      {open && (
+        <div className="verses">
+          {vs.map((v) => (
+            <p key={v.ref}>
+              <b>{v.ref}</b> {v.text}
+            </p>
+          ))}
+          <div className="src">經文：和合本</div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** 靠近做事的祭司時顯示職分卡，否則顯示器具卡 */
+function ItemCardOrDuty() {
+  const [duty, setDuty] = useState(false)
+  useEffect(() => {
+    let raf = 0
+    const loop = () => {
+      raf = requestAnimationFrame(loop)
+      const C = CUBITS[useStore.getState().cubit].meters
+      const on = !useArkView.getState().on && DUTIES.some((d) => Math.hypot(input.player.x - d.pos[0] * (d.meters ? 1 : C), input.player.z - d.pos[1] * (d.meters ? 1 : C)) < d.radius * C)
+      setDuty((p) => (p === on ? p : on))
+    }
+    loop()
+    return () => cancelAnimationFrame(raf)
+  }, [])
+  return duty ? <DutyCard /> : <ItemCard />
 }
 
 /* ---------------- 導覽字幕 ---------------- */
@@ -349,21 +502,65 @@ function FadeCut() {
   return <div key={teleport.n} className="fadecut" />
 }
 
-/* ---------------- 章節目標（第 1 章） ---------------- */
+/* ---------------- 自由探索：走近每一件器具（可展開的清單） ---------------- */
 function Objective() {
   const visited = useShell((s) => s.save.visited)
-  const done = useShell((s) => s.save.completed.includes(1))
-  const n = visited.filter((id) => ITEMS.some((i) => i.id === id)).length
+  const C = useStore((s) => CUBITS[s.cubit].meters)
+  const [open, setOpen] = useState(() => !isTouch)
+  // 器具卡片出現時（畫面矮）先把清單收起，避免重疊
+  const nearOn = useStore((s) => !!s.nearId)
+  const arkOn = useArkView((s) => s.on)
+  const carding = nearOn || arkOn
+  const hidden = carding && window.innerHeight < 760
+  // 至聖所走不進去：在幔子前站 1.5 秒算看過幔子；在幔子前開剖面算看過法櫃
+  useEffect(() => {
+    let raf = 0
+    let stay = 0
+    let last = performance.now()
+    const loop = () => {
+      raf = requestAnimationFrame(loop)
+      const now = performance.now()
+      const dt = Math.min(0.1, (now - last) / 1000)
+      last = now
+      const inZone = inVeilZone(input.player.x, input.player.z, C)
+      stay = inZone ? stay + dt : 0
+      const v = useShell.getState().save.visited
+      if (stay > 1.5 && !v.includes('veil')) markVisited('veil')
+      if (useArkView.getState().on && !v.includes('ark')) markVisited('ark')
+    }
+    loop()
+    return () => cancelAnimationFrame(raf)
+  }, [C])
+  const n = ITEMS.filter((i) => visited.includes(i.id)).length
+  const all = n >= CH1_TOTAL
+  const next = ITEMS.find((i) => !visited.includes(i.id))
   return (
-    <div className="ui objective">
-      <div className="objective-k">第一章・地中央的帳幕</div>
-      <div className="objective-t">{done ? '已完成：你走遍了會幕中的一切' : `走近每一件器具，讀它的經文`}</div>
+    <div className="ui rt-obj">
+      <div className="objective-k">自由探索・會幕</div>
+      <div className="objective-t">{all ? '已完成：你走遍了會幕中的一切' : '走近每一件器具，讀它的經文'}</div>
       <div className="objective-bar">
         <i style={{ width: `${(n / CH1_TOTAL) * 100}%` }} />
       </div>
       <div className="objective-n">
         {n} / {CH1_TOTAL}
       </div>
+      <button className="rt-tg" onClick={() => setOpen(!open)} aria-expanded={open}>
+        {open && !hidden ? '收起清單 ▴' : `器具清單${next ? `・下一件：${next.name}` : ''} ▾`}
+      </button>
+      {open && !hidden && (
+        <ol className="rt-list">
+          {ITEMS.map((it) => {
+            const ok = visited.includes(it.id)
+            return (
+              <li key={it.id} className={ok ? 'ok' : it === next ? 'cur' : ''}>
+                <i />
+                {it.name}
+                {!ok && <small>{VISIT_HOW[it.id]}</small>}
+              </li>
+            )
+          })}
+        </ol>
+      )}
     </div>
   )
 }
@@ -452,7 +649,7 @@ export function HUD({ mode = 'explore' }: { mode?: ModeId }) {
               {soundOn ? Icon.sound : Icon.muted}
             </IconButton>
           </div>
-          {mode === 'chapter' && tour < 0 && !story && <Objective />}
+          {(mode === 'explore' || mode === 'chapter') && tour < 0 && !story && <Objective />}
           {mode === 'chapter' && <StoryHUD />}
           {mode === 'photo' && hint && (
             <div className="ui hint photo-hint" onClick={() => setHint(false)}>
@@ -469,7 +666,7 @@ export function HUD({ mode = 'explore' }: { mode?: ModeId }) {
             </div>
           )}
           {!cine && <ZoneBanner />}
-          {tour < 0 && !story && <ItemCard />}
+          {tour < 0 && !story && <ItemCardOrDuty />}
           <TourChip />
           <Caption />
           <IndexPanel />

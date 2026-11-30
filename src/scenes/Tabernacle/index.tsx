@@ -23,6 +23,8 @@ import { StoryWorld } from '../../story/StoryWorld'
 import { StoryBoot } from '../../story/StoryHUD'
 import { storyLocked } from '../../story/engine'
 
+const CH1_HIDE = ['lampPriest', 'incensePriest']
+const CH2_HIDE = ['hp', 'isr', 'priest2']
 const NO_FX = new URLSearchParams(location.search).has('nofx')
 const DPR: Record<Quality, number> = { high: 1.75, medium: 1.25, low: 1 }
 
@@ -36,6 +38,19 @@ function ReadySignal({ onReady }: { onReady?: () => void }) {
       done.current = true
       onReady?.()
     }
+  })
+  return null
+}
+
+/** 測試用：?rtcam 時可由 window.__rtcam = [x,y,z, lx,ly,lz]（公尺）固定相機，給近景截圖用 */
+const RT_CAM = new URLSearchParams(location.search).has('rtcam')
+function DebugCam() {
+  const { camera } = useThree()
+  useFrame(() => {
+    const c = (window as unknown as { __rtcam?: number[] }).__rtcam
+    if (!c) return
+    camera.position.set(c[0], c[1], c[2])
+    camera.lookAt(c[3], c[4], c[5])
   })
   return null
 }
@@ -147,7 +162,8 @@ export default function TabernacleScene({ mode, chapter, paused, background, onR
             <Camp C={C} />
             <Player C={C} />
           </Physics>
-          <NPCs key={'npc' + cubit} C={C} />
+          {/* 故事章節自己演的人物，NPC 這邊就不重複：第 1 章玩家自己整理燈臺、燒香；第 2 章的亞倫與獻祭的家庭由故事系統演 */}
+          <NPCs key={'npc' + cubit} C={C} hide={story ? (chapter === 2 ? CH2_HIDE : CH1_HIDE) : undefined} />
           {/* 物理互動手感：草、布、腳印、揚塵、羊（要在 NPCs 後面） */}
           <Interact key={'feel' + cubit} C={C} />
           <EnvProbes key={'env' + cubit} C={C} />
@@ -157,6 +173,7 @@ export default function TabernacleScene({ mode, chapter, paused, background, onR
           {photo ? <PathTrace /> : !NO_FX && <Effects />}
           {/* 故事章節（J-1～J-3）：任務、過場運鏡、章節人物與特效；自由探索不掛 */}
           {story && <StoryWorld C={C} />}
+          {RT_CAM && <DebugCam />}
           <ReadySignal onReady={onReady} />
         </Suspense>
       </Canvas>

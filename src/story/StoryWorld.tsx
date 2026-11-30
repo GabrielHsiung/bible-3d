@@ -14,7 +14,8 @@ import { Person, STYLES, type Action } from '../components/Person'
 import { peopleMaterials } from '../components/people/materials'
 import { animateSheep, makeSheep } from '../components/people/sheep'
 import { FireLight, Flames, Smoke, Embers } from '../components/sacred/Flame'
-import { clock, currentStep, shotProgress, storyTick, useStory } from './engine'
+import { clock, currentStep, storySince, shotProgress, storyTick, useStory } from './engine'
+import { Chapter2World } from './Chapter2World'
 import type { Shot } from './types'
 
 const ease = (t: number) => t * t * (3 - 2 * t)
@@ -219,12 +220,7 @@ function StoryLamb({ C }: { C: number }) {
 }
 
 /* ---------------- 特效 ---------------- */
-/** 事件發生後經過的秒數（沒發生 = -1；從中途開始 = 很久以前） */
-function since(id: string) {
-  const f = useStory.getState().flags[id]
-  if (f === undefined) return -1
-  return f < -100 ? 999 : clock.t - f
-}
+const since = storySince
 
 const BURST = [
   { p: [0, 2.9, 0] as [number, number, number], w: 2.2, h: 4.2 },
@@ -233,12 +229,17 @@ const BURST = [
   { p: [0.4, 2.9, -0.9] as [number, number, number], w: 1.2, h: 2.6 },
 ]
 
-function AltarFire({ C }: { C: number }) {
+/** 壇上的火：small 事件小幅變旺（加柴、燒脂油），big 事件火焰騰起（燔祭） */
+function AltarFire({ C, big = ['offer'], small = ['wood'] }: { C: number; big?: string[]; small?: string[] }) {
   const g = useRef<THREE.Group>(null)
   const [stage, setStage] = useState(0)
   useFrame(() => {
-    const off = since('offer')
-    const wood = since('wood')
+    // 最近一次發生的事件
+    const last = (ids: string[]) => ids.map(since).filter((t) => t >= 0).reduce((a, b) => Math.min(a, b), Infinity)
+    const bigT = last(big)
+    const off = bigT === Infinity ? -1 : bigT
+    const smallT = last(small)
+    const wood = smallT === Infinity ? -1 : smallT
     // 加柴：小幅變旺 4 秒；獻祭：火焰騰起約 25 秒，之後保持較高的煙柱
     let k = 0
     if (wood >= 0 && wood < 4) k = Math.max(k, Math.sin((wood / 4) * Math.PI) * 0.45)
@@ -319,6 +320,12 @@ export function StoryWorld({ C }: { C: number }) {
           <AltarFire C={C} />
           <LampGlow C={C} />
           <IncenseCloud C={C} />
+        </>
+      )}
+      {chapter.n === 2 && (
+        <>
+          <Chapter2World C={C} />
+          <AltarFire C={C} big={['burn']} small={['grain', 'fat3', 'horns', 'guilt']} />
         </>
       )}
     </>

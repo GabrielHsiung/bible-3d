@@ -63,6 +63,10 @@ export type SfxId = 'shofar' | 'chime' | 'whoosh' | 'water' | 'done' | 'bell'
 export interface Step {
   id: string
   title: string
+  /** 任務清單的分組標題（例如「燔祭」）；同組相鄰的步驟收在一起 */
+  group?: string
+  /** 經文出處（「利 1:3-4」），章節載入時用 getVerses() 填入 verses */
+  verseRefs?: string
   /** 目標的提示（顯示在目標清單下） */
   hint: string
   /** 經文卡片 */
@@ -93,6 +97,10 @@ export interface StoryChapter {
   ending: Cine
   /** 完成時加入圖鑑的器具 id（src/data/tabernacle.ts） */
   codex: string[]
+  /** 開始前的準備（例如用 getVerses() 載入經文） */
+  prepare?: () => Promise<void>
+  /** 完成畫面的比較表 */
+  table?: { title: string; head: string[]; rows: string[][]; note?: string }
   /** 完成畫面的下一章預告 */
   next?: { n: number; title: string; teaser: string; verse: Verse }
 }
