@@ -467,7 +467,8 @@ export function Sanctuary() {
       ))}
       {/* 約櫃的位置：在基路伯的翅膀底下，槓頭向東（王上 8:6–8）。故事過場可用 useS.setArk 控制 */}
       <group position={[cx(-10), TY, 0]} scale={C} visible={ark}>
-        <mesh geometry={arkGeo} material={sacredMat.gold} />
+        <mesh geometry={arkGeo.chest} material={sacredMat.gold} />
+        <mesh geometry={arkGeo.cherubs} material={sacredMat.gold} />
       </group>
       {/* 至聖所沒有窗（王上 8:12「住在幽暗之處」）：剖面時用一盞微光看得到金與基路伯 */}
       <pointLight position={[cx(-6), dH - 2, 0]} color="#ffd9a0" intensity={cutaway ? 60 : 8} distance={22} decay={1.6} />
