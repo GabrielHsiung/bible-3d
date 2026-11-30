@@ -27,7 +27,7 @@ export interface SceneProps {
   onReady?: () => void
 }
 
-export type SceneId = 'tabernacle' | 'jerusalem'
+export type SceneId = 'tabernacle' | 'jerusalem' | 'herod'
 
 export interface SceneDef {
   id: SceneId
@@ -48,6 +48,8 @@ export interface SceneDef {
 // 用 glob 找場景檔：檔案不存在時回傳空物件，建置不會失敗
 const jerusalemMod = import.meta.glob<{ default: ComponentType<SceneProps> }>('../scenes/Jerusalem/index.tsx')
 const jerusalemLoader = Object.values(jerusalemMod)[0]
+const herodMod = import.meta.glob<{ default: ComponentType<SceneProps> }>('../scenes/Herod/index.tsx')
+const herodLoader = Object.values(herodMod)[0]
 
 export const SCENES: Record<SceneId, SceneDef> = {
   tabernacle: {
@@ -70,4 +72,19 @@ export const SCENES: Record<SceneId, SceneDef> = {
     building: !jerusalemLoader,
     signalsReady: true,
   },
+  herod: {
+    id: 'herod',
+    name: '希律聖殿',
+    sub: '主後一世紀的逾越節・路 2、約 2、可 11–13',
+    Component: lazy(herodLoader ?? (() => Promise.resolve({ default: BuildingScene }))),
+    spawn: [0, 0],
+    music: 'camp',
+    building: !herodLoader,
+    signalsReady: true,
+  },
+}
+
+// 網址 ?scene=herod：開機後直接進入希律聖殿（給截圖與預覽用）
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('scene') === 'herod' && !SCENES.herod.building) {
+  setTimeout(() => void import('./shell').then((m) => m.useShell.getState().enter('herod', 'explore')), 0)
 }
