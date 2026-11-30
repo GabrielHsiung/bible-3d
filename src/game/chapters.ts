@@ -32,7 +32,7 @@ export const CHAPTERS: Chapter[] = [
   { n: 2, act: 1, title: '榮光充滿', place: '會幕立起之日', refs: '出 40:34–38', summary: '雲彩降下的過場，營地依民 2 列隊', playable: false, teaser: '會幕立起的那一天，雲彩遮蓋會幕，耶和華的榮光充滿了帳幕。（完成第一章後解鎖預告）' },
   { n: 3, act: 1, title: '贖罪日', place: '至聖所', refs: '利 16', summary: '大祭司年度唯一一次進入幔子內', playable: false },
   { n: 4, act: 2, title: '大衛的城', place: '俄斐勒山丘', refs: '撒下 5、6', summary: '運約櫃上耶路撒冷的遊行', playable: false },
-  { n: 5, act: 2, title: '所羅門建殿', place: '第一聖殿', refs: '王上 6–8', summary: '工地、銅海、雅斤與波阿斯，獻殿禮', playable: false },
+  { n: 5, act: 2, title: '所羅門建殿', place: '第一聖殿', refs: '王上 6–8', summary: '從王宮上殿，看銅海、雅斤與波阿斯，進入聖所；獻殿之日的利未歌唱者', playable: true, scene: 'solomon' },
   { n: 6, act: 2, title: '希西家的水道', place: '城牆與地下水道', refs: '王下 20:20', summary: '走過真實尺寸的岩石水道', playable: false },
   { n: 7, act: 2, title: '城破之日', place: '耶路撒冷與聖殿被焚', refs: '王下 25', summary: '滅亡的耶路撒冷，進入被擄', playable: false },
   { n: 8, act: 3, title: '歸回與重建', place: '所羅巴伯聖殿、尼希米的城牆', refs: '拉 3–6；尼 2–6', summary: '修城牆，老人為舊殿哭泣', playable: false },
