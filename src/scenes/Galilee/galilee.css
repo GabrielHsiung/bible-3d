@@ -1,0 +1,29 @@
+/* 加利利場景的 HUD（其餘沿用 src/index.css 的 card、badge、iconbar、zone、hint、joystick） */
+.gl-index {
+  position: fixed; right: calc(max(12px, env(safe-area-inset-right)) + 56px); top: calc(max(12px, env(safe-area-inset-top)) + 56px);
+  width: min(78vw, 260px); max-height: 70vh; overflow-y: auto; z-index: 4;
+  background: var(--glass-strong); color: var(--ink); border-radius: 12px; padding: 10px;
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 240, 210, 0.14); animation: fadein .3s ease both;
+}
+.gl-index-head { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 8px; font-family: var(--serif); letter-spacing: .2em; }
+.gl-row {
+  display: block; width: 100%; text-align: left; padding: 9px 10px; margin: 2px 0; border-radius: 8px;
+  background: transparent; color: var(--ink); border: 1px solid transparent; font-size: 14px;
+}
+.gl-row:hover { background: rgba(255, 240, 210, 0.1); border-color: rgba(255, 240, 210, 0.18); }
+.gl-goal {
+  position: fixed; left: 18px; top: calc(max(14px, env(safe-area-inset-top)) + 54px); z-index: 2;
+  background: var(--glass); color: var(--ink); border-radius: 10px; padding: 8px 12px; font-size: 12.5px; line-height: 1.75;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); pointer-events: none; max-width: min(70vw, 300px);
+  font-size: calc(12.5px * var(--cap, 1));
+}
+.gl-goal-head { font-family: var(--serif); color: var(--gold); letter-spacing: .12em; margin-bottom: 2px; }
+.gl-goal .done { color: var(--ink-dim); text-decoration: line-through; text-decoration-color: rgba(255, 240, 210, .4); }
+.gl-card .verses p { font-size: calc(14px * var(--cap, 1)); }
+.gl-hint { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 4px); }
+@media (pointer: coarse), (max-width: 640px) {
+  .gl-card { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 56px); left: 12px; width: min(76vw, 360px); max-height: 46vh; }
+  .gl-goal { display: none; }
+  .gl-hint { bottom: 150px; }
+}
