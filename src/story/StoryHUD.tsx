@@ -10,6 +10,7 @@ import { chapterNumeral } from '../game/chapters'
 import { startAudio } from '../audio/ui'
 import { audio } from '../audio'
 import { STORY_CHAPTERS } from './registry'
+import { Chapter3HUD } from './Chapter3HUD'
 import { clock, currentStep, nextLine, skipCine, startStory, stopStory, storyAct, useStory } from './engine'
 
 const isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
@@ -394,6 +395,16 @@ function Done() {
             {ch.table.note && <p className="rt-table-note">{ch.table.note}</p>}
           </div>
         )}
+        {ch.coda && ch.coda.verses.length > 0 && (
+          <div className="at-coda">
+            <div className="st-sec">{ch.coda.title}</div>
+            {ch.coda.verses.map((v) => (
+              <blockquote key={v.ref}>
+                「{v.text}」<cite>—— {v.ref}</cite>
+              </blockquote>
+            ))}
+          </div>
+        )}
         <div className="st-codex">
           <div className="st-sec">圖鑑新增</div>
           <div className="st-tags">
@@ -465,6 +476,7 @@ export function StoryHUD() {
       <Pulse />
       <Dialogue />
       <CineChrome />
+      {chapter.n === 3 && <Chapter3HUD />}
       <Done />
     </>
   )

@@ -101,6 +101,8 @@ export interface StoryChapter {
   prepare?: () => Promise<void>
   /** 完成畫面的比較表 */
   table?: { title: string; head: string[]; rows: string[][]; note?: string }
+  /** 完成畫面的經文對照（例如「新約對照」） */
+  coda?: { title: string; verses: Verse[] }
   /** 完成畫面的下一章預告 */
   next?: { n: number; title: string; teaser: string; verse: Verse }
 }

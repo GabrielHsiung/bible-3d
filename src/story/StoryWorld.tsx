@@ -16,6 +16,7 @@ import { animateSheep, makeSheep } from '../components/people/sheep'
 import { FireLight, Flames, Smoke, Embers } from '../components/sacred/Flame'
 import { clock, currentStep, storySince, shotProgress, storyTick, useStory } from './engine'
 import { Chapter2World } from './Chapter2World'
+import { Chapter3World } from './Chapter3World'
 import type { Shot } from './types'
 
 const ease = (t: number) => t * t * (3 - 2 * t)
@@ -326,6 +327,12 @@ export function StoryWorld({ C }: { C: number }) {
         <>
           <Chapter2World C={C} />
           <AltarFire C={C} big={['burn']} small={['grain', 'fat3', 'horns', 'guilt']} />
+        </>
+      )}
+      {chapter.n === 3 && (
+        <>
+          <Chapter3World C={C} />
+          <AltarFire C={C} big={['aAltar', 'burn']} small={['bull', 'censer', 'altarClean']} />
         </>
       )}
     </>
