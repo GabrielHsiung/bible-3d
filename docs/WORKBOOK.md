@@ -62,7 +62,7 @@
 
 ## 工作項目清單
 
-已完成 ☑ 共 53 項（共 64 項）；進行中的項目由 agent 在各自分支開發，合併後才算完成。負責欄：sacred 聖器、structure 建築、people 人物、experience 體驗、shell 外框、jerusalem 耶路撒冷、main 主控（我）。
+已完成 ☑ 共 54 項（共 65 項）；進行中的項目由 agent 在各自分支開發，合併後才算完成。負責欄：sacred 聖器、structure 建築、people 人物、experience 體驗、shell 外框、jerusalem 耶路撒冷、main 主控（我）。
 
 ### A　核心引擎與資料
 - [x] A-1　專案骨架：Vite＋React Three Fiber＋Rapier（main）
