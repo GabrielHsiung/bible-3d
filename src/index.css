@@ -744,3 +744,20 @@ button.on { background: #7a4a1d; color: #fff8ec; }
   .rt-table { font-size: 10.5px; }
   .rt-table th, .rt-table td { padding: 3px 4px; }
 }
+
+/* ---------- 第 3 章「榮光與贖罪日」（at-） ---------- */
+.at-night, .at-glory, .at-holy { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.6s ease; z-index: 4; }
+.at-night { background: rgba(6, 10, 30, .78); -webkit-mask-image: linear-gradient(to right, #000 calc(var(--at-px, 50%) - 8%), rgba(0,0,0,.4) calc(var(--at-px, 50%) - 2%), rgba(0,0,0,.4) calc(var(--at-px, 50%) + 2%), #000 calc(var(--at-px, 50%) + 8%)); mask-image: linear-gradient(to right, #000 calc(var(--at-px, 50%) - 8%), rgba(0,0,0,.4) calc(var(--at-px, 50%) - 2%), rgba(0,0,0,.4) calc(var(--at-px, 50%) + 2%), #000 calc(var(--at-px, 50%) + 8%)); }
+.at-night.on { opacity: 1; }
+.at-glory { background: radial-gradient(ellipse 45% 55% at 50% 48%, rgba(255, 248, 225, .85) 0%, rgba(255, 236, 190, .35) 45%, rgba(255, 230, 180, 0) 80%); mix-blend-mode: screen; transition: opacity 3.5s ease; }
+.at-glory.on { opacity: 1; }
+.at-holy { background: radial-gradient(ellipse 60% 70% at 50% 50%, rgba(0, 0, 0, 0) 35%, rgba(12, 8, 4, .55) 100%); }
+.at-holy.on { opacity: 1; }
+.at-count { position: fixed; left: 50%; bottom: 200px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-radius: 999px; background: rgba(20, 14, 8, .62); border: 1px solid rgba(255, 220, 150, .25); color: #f6e4b4; font-size: 13px; z-index: 6; }
+.at-count-k { color: var(--ink-dim, #cbbfa8); font-size: 12px; }
+.at-dots { display: flex; gap: 6px; }
+.at-dots i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(255, 220, 150, .5); }
+.at-dots i.on { background: #ffd98a; box-shadow: 0 0 8px #ffc860; border-color: #ffd98a; }
+.at-coda { margin-top: 4px; padding: 10px 14px; border-radius: 10px; background: rgba(170, 200, 255, .05); border: 1px solid rgba(170, 200, 255, .14); }
+.at-coda blockquote { margin: 6px 0 0; font-family: var(--serif); font-size: 13.5px; line-height: 1.7; color: #e6ecf8; }
+.at-coda cite { font-style: normal; font-size: 11.5px; color: var(--ink-dim, #b8b0a0); margin-left: 4px; }

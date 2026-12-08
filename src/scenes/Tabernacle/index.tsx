@@ -25,6 +25,8 @@ import { storyLocked } from '../../story/engine'
 
 const CH1_HIDE = ['lampPriest', 'incensePriest']
 const CH2_HIDE = ['hp', 'isr', 'priest2']
+/** 第 3 章：玩家就是大祭司；贖罪日會幕裡不可有人（利 16:17） */
+const CH3_HIDE = ['hp', 'lampPriest', 'breadPriest', 'incensePriest']
 const NO_FX = new URLSearchParams(location.search).has('nofx')
 const DPR: Record<Quality, number> = { high: 1.75, medium: 1.25, low: 1 }
 
@@ -163,7 +165,7 @@ export default function TabernacleScene({ mode, chapter, paused, background, onR
             <Player C={C} />
           </Physics>
           {/* 故事章節自己演的人物，NPC 這邊就不重複：第 1 章玩家自己整理燈臺、燒香；第 2 章的亞倫與獻祭的家庭由故事系統演 */}
-          <NPCs key={'npc' + cubit} C={C} hide={story ? (chapter === 2 ? CH2_HIDE : CH1_HIDE) : undefined} />
+          <NPCs key={'npc' + cubit} C={C} hide={story ? (chapter === 3 ? CH3_HIDE : chapter === 2 ? CH2_HIDE : CH1_HIDE) : undefined} />
           {/* 物理互動手感：草、布、腳印、揚塵、羊（要在 NPCs 後面） */}
           <Interact key={'feel' + cubit} C={C} />
           <EnvProbes key={'env' + cubit} C={C} />

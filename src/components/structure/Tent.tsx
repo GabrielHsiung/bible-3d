@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import { create } from 'zustand'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { boards, ceiling, floor, goatHair, hide, ramSkin, smat, withSway, woven } from '../../materials'
@@ -38,7 +39,11 @@ function coverColor(dust: [number, number, number], roof: [number, number, numbe
   }
 }
 
+/** 贖罪日（第 3 章）大祭司進入幔子內的開關：打開時拿掉幔子的碰撞體。預設關閉——平常至聖所進不去。 */
+export const useVeilPass = create<{ open: boolean }>(() => ({ open: false }))
+
 export function Tent({ m, cutaway }: { m: M; cutaway: boolean }) {
+  const veilOpen = useVeilPass((s) => s.open)
   useSwayClock()
   useDebugCam()
   const H = m(10)
@@ -372,7 +377,7 @@ export function Tent({ m, cutaway }: { m: M; cutaway: boolean }) {
         <CuboidCollider args={[len / 2 + T / 2, H / 2, T / 2]} position={[cx - T / 2, H / 2, m(5) + T / 2]} />
         <CuboidCollider args={[T / 2, H / 2, m(5) + T]} position={[x0 - T / 2, H / 2, 0]} />
         {/* 幔子：不可進入至聖所 */}
-        <CuboidCollider args={[0.1, H / 2, m(5)]} position={[m(-20), H / 2, 0]} />
+        {!veilOpen && <CuboidCollider args={[0.1, H / 2, m(5)]} position={[m(-20), H / 2, 0]} />}
         {/* 帳幕外罩垂到地面附近，四周不可穿越 */}
         <CuboidCollider args={[0.1, H / 2, m(1.5)]} position={[0.05, H / 2, m(-6.3)]} />
         <CuboidCollider args={[0.1, H / 2, m(1.5)]} position={[0.05, H / 2, m(6.3)]} />

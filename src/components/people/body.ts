@@ -6,6 +6,7 @@
  * 所有部分合成一個 SkinnedMesh（皮膚／布料／金 三個材質群組）。
  */
 import * as THREE from 'three'
+import { buildHighPriestVestments } from './vestments'
 import { Builder, MAT_CLOTH, MAT_GOLD, MAT_SKIN, clamp, gauss, lerp, mixc, mulc, noise3, rgb, sstep, v3, type BoneDef, type Infl, type RGB, type V3 } from './geo'
 
 /* ---------- 骨骼 ---------- */
@@ -654,7 +655,8 @@ export function buildPerson(P: BodyParams, detail: number) {
     // 打結處與垂下的兩端
     const front = torsoAt(0, 1.0, 0.012)
     b.blob(MAT_CLOTH, q(8), q(6), (d) => ({ p: front.clone().add(v3(d.x * 0.024, d.y * 0.022, d.z * 0.012 + 0.006)), c: sashC(0.1, 0.5), w: [[B.HIPS, 0.6], [B.SPINE, 0.4]] }), front)
-    if (P.sashEnds < 0.95) {
+    // 大祭司的腰帶在外袍與以弗得底下，垂下的兩端看不到
+    if (P.sashEnds < 0.95 && !P.highPriest) {
       for (const sx of [-1, 1]) {
         const pts: V3[] = []
         const n = q(8)
@@ -677,77 +679,8 @@ export function buildPerson(P: BodyParams, detail: number) {
     }
   }
 
-  /* --- 大祭司：外袍（藍）、以弗得、胸牌 --- */
-  if (P.highPriest) {
-    const blue = rgb('#1e3a78')
-    const hemHP = 0.36
-    const ysR = ys.filter((y) => y >= hemHP + 0.01)
-    ysR.unshift(hemHP)
-    b.grid(
-      MAT_CLOTH,
-      nT,
-      ysR.length - 1,
-      (u, _v, _i, j) => {
-        const phi = u * Math.PI * 2
-        const y = ysR[j]
-        const fold = tunicFold(phi, y) * 0.6
-        const p = torsoAt(phi, y, 0.012 + fold + (y < 1.0 ? (1 - y) * 0.03 : 0))
-        return { p, c: mulc(blue, 0.92 + 0.08 * Math.sin(phi * 8 + sd)), w: torsoW(p, 0.6, 0.35) }
-      },
-      v3(0, 0.9, 0),
-      (_i, j) => ysR[j] < 1.44,
-    )
-    // 下襬：石榴與金鈴鐺交替（出 28:33–34）
-    const pom = [rgb('#1e3a78'), rgb('#5a2675'), rgb('#a3201c')]
-    const nB = q(28)
-    for (let i = 0; i < nB; i++) {
-      const phi = (i / nB) * Math.PI * 2
-      const gold = i % 2 === 1
-      const c = torsoAt(phi, hemHP - 0.012, 0.012 + tunicFold(phi, hemHP) * 0.6 + 0.64 * 0.03 + 0.004)
-      const r = gold ? 0.011 : 0.013
-      b.blob(gold ? MAT_GOLD : MAT_CLOTH, 6, 5, (d) => ({ p: c.clone().addScaledVector(d, r).add(v3(0, d.y < 0 ? -0.004 : 0, 0)), c: gold ? rgb('#d9a441') : pom[(i >> 1) % 3], w: torsoW(c, 0.6) }), c)
-    }
-    // 以弗得：金、藍、紫、朱紅與細麻織成（出 28:6–8）
-    const ephodC = (y: number, phi: number) => {
-      const bands = [rgb('#c99a3a'), rgb('#1e3a78'), rgb('#5a2675'), rgb('#a3201c'), rgb('#efe8d8')]
-      const k2 = Math.floor(((y * 90 + Math.sin(phi * 2) * 0.2) % 5) + 5) % 5
-      return bands[k2]
-    }
-    const ysE = ys.filter((y) => y > 0.72 && y < 1.4)
-    ysE.unshift(0.7)
-    b.grid(
-      MAT_CLOTH,
-      nT,
-      ysE.length - 1,
-      (u, _v, _i, j) => {
-        const phi = u * Math.PI * 2
-        const y = ysE[j]
-        const p = torsoAt(phi, y, 0.02 + tunicFold(phi, y) * 0.35 + (y < 1.0 ? (1 - y) * 0.03 : 0))
-        return { p, c: ephodC(y, phi), w: torsoW(p, 0.5, 0.2) }
-      },
-      v3(0, 1.0, 0),
-      (i) => {
-        // 兩側開口（前後兩片）
-        const phi = ((i + 0.5) / nT) * Math.PI * 2
-        return Math.abs(Math.sin(phi)) < 0.8
-      },
-    )
-    // 肩帶上的紅瑪瑙（出 28:9–12）
-    for (const sx of [1, -1]) {
-      const c = v3(sx * 0.12, 1.455, 0.0)
-      b.blob(MAT_GOLD, 8, 6, (d) => ({ p: c.clone().add(v3(d.x * 0.022, d.y * 0.01, d.z * 0.022)), c: d.y > 0.5 ? rgb('#2a1a18') : rgb('#d9a441'), w: [[B.CHEST, 1]] }), c)
-    }
-    // 胸牌：四行寶石（出 28:15–21）
-    const plate = torsoAt(0, 1.25, 0.03)
-    const gems = ['#a3201c', '#c9b44a', '#2f7a4a', '#1f8a6a', '#2a4ea0', '#e8e4dc', '#d9762a', '#8a8a8a', '#6a2a8a', '#4ab0a0', '#2a1a18', '#7a2a2a']
-    b.grid(MAT_GOLD, 4, 4, (u, v) => ({ p: plate.clone().add(v3((u - 0.5) * 0.17, (0.5 - v) * 0.2, 0.004 + 0.004 * Math.sin(u * Math.PI))), c: rgb('#d9a441'), w: [[B.CHEST, 1]] }), plate.clone().add(v3(0, 0, -0.1)))
-    gems.forEach((g, i) => {
-      const r = Math.floor(i / 3)
-      const ccol = i % 3
-      const c = plate.clone().add(v3((ccol - 1) * 0.05, 0.072 - r * 0.048, 0.012))
-      b.blob(MAT_CLOTH, 6, 4, (d) => ({ p: c.clone().add(v3(d.x * 0.016, d.y * 0.014, d.z * 0.006)), c: rgb(g), w: [[B.CHEST, 1]] }), c)
-    })
-  }
+  /* --- 大祭司：華美的衣服（C-4，見 vestments.ts） --- */
+  if (P.highPriest) buildHighPriestVestments({ b, q, ys, nT, sd, torsoAt, torsoW, tunicFold, chest: P.shoulder })
 
   /* --- 外袍（披在肩背） --- */
   if (P.mantle) {
@@ -957,7 +890,7 @@ export function buildPerson(P: BodyParams, detail: number) {
       },
       HC.clone().add(v3(0, 0.03, 0)),
     )
-    if (hp) {
+    if (hp && P.highPriest) {
       // 精金的牌（出 28:36–38）
       const d = v3(0, 0.55, 0.83).normalize()
       const c = head(d).p.addScaledVector(d, 0.03 * k)

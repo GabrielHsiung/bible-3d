@@ -6,7 +6,7 @@ import { mulberry } from '../../rng'
 import type { BodyParams, HeadWear } from './body'
 import { mixc, mulc, rgb, type RGB } from './geo'
 
-export type Kind = 'priest' | 'highPriest' | 'levite' | 'man' | 'woman' | 'child' | 'girl' | 'elder'
+export type Kind = 'priest' | 'highPriest' | 'highPriestLinen' | 'levite' | 'man' | 'woman' | 'child' | 'girl' | 'elder'
 
 export interface PersonStyle {
   kind?: Kind
@@ -37,7 +37,10 @@ export const PALETTE = {
 export const STYLES = {
   // 祭司：細麻內袍、繡花腰帶、裹頭巾（出 28:39–40）
   priest: { kind: 'priest', robe: '#d9d1bf', sash: '#5a2675', head: '#dcd5c5', turban: true, beard: true },
+  // 大祭司華美的衣服（出 28）：細節見 vestments.ts
   highPriest: { kind: 'highPriest', robe: '#d9d1bf', sash: '#5a2675', head: '#dcd5c5', turban: true, beard: true },
+  // 贖罪日的細麻聖衣（利 16:4）：細麻內袍、細麻帶子、細麻冠冕，全白、沒有金飾
+  highPriestLinen: { kind: 'highPriestLinen', robe: '#f1ede3', sash: '#f1ede3', head: '#f3efe6', turban: true, beard: true },
   levite: { kind: 'levite', robe: '#d6ccb6', sash: '#5a3a22', head: '#e2d8c2', mantle: '#8a7a62', stripe: '#3a4f72', beard: true },
   israelite1: { kind: 'man', robe: '#cfc2a4', sash: '#7a2b22', head: '#d8cbb0', mantle: '#6b5540', stripe: '#2e2620', beard: true },
   israelite2: { kind: 'man', robe: '#bfae8c', sash: '#c49a4a', head: '#8b6b45', mantle: '#4a3a2c', stripe: '#d8ccb2', beard: true },
@@ -69,14 +72,15 @@ export function makeParams(style: PersonStyle, seed: number): Built {
   const female = kind === 'woman' || kind === 'girl'
   const child = kind === 'child' || kind === 'girl'
   const elder = kind === 'elder'
-  const priestly = kind === 'priest' || kind === 'highPriest'
+  const linen = kind === 'highPriestLinen'
+  const priestly = kind === 'priest' || kind === 'highPriest' || linen
   const skin = jit(rgb(style.skin ?? pick(SKINS)), 0.06)
   const hair = rgb(elder ? pick(GRAY) : pick(HAIR))
   let height = female ? 1.56 + r() * 0.1 : 1.64 + r() * 0.13
   if (child) height = 1.05 + r() * 0.25
   if (elder) height -= 0.03
   const beard = !style.beard || child || female ? 0 : elder ? 3 : priestly ? 2 + (r() > 0.6 ? 1 : 0) : r() < 0.2 ? 1 : 2
-  const head: HeadWear = kind === 'highPriest' ? 'hpturban' : priestly ? 'turban' : female ? (kind === 'girl' && r() < 0.5 ? 'none' : 'veil') : kind === 'child' ? 'none' : 'cloth'
+  const head: HeadWear = kind === 'highPriest' || linen ? 'hpturban' : priestly ? 'turban' : female ? (kind === 'girl' && r() < 0.5 ? 'none' : 'veil') : kind === 'child' ? 'none' : 'cloth'
   const mantleOn = !!style.mantle && !priestly && !child
   const params: BodyParams = {
     seed,
@@ -90,7 +94,7 @@ export function makeParams(style: PersonStyle, seed: number): Built {
     hair,
     beard,
     tunic: jit(rgb(style.robe), priestly ? 0.02 : 0.08),
-    tunicPattern: priestly ? 'check' : female ? 'band' : 'plain',
+    tunicPattern: linen ? 'plain' : priestly ? 'check' : female ? 'band' : 'plain',
     tunicBand: rgb(pick(['#d8c08a', '#8e3a2a', '#e4d9c2', '#2e2620'])),
     hem: child ? 0.3 : priestly ? 0.1 : female ? 0.09 : 0.12 + r() * 0.06,
     sleeveCuff: priestly ? 0.052 : female ? 0.066 : 0.06,
@@ -108,9 +112,9 @@ export function makeParams(style: PersonStyle, seed: number): Built {
     headStripe: head === 'cloth' && r() < 0.5 ? rgb(pick(PALETTE.stripe)) : head === 'veil' && r() < 0.4 ? mixc(rgb(style.head), rgb('#2e2620'), 0.5) : null,
     cord: head === 'cloth' && r() < 0.55 ? rgb(pick(['#2e2620', '#5a3a28', '#3a3028'])) : null,
     // 祭司腰帶：細麻＋藍、紫、朱紅（出 39:29）
-    sash: priestly ? [rgb('#efe9dc'), rgb('#2a4a8a'), rgb('#5a2675'), rgb('#a3201c')] : [jit(rgb(style.sash), 0.1)],
+    sash: linen ? [rgb('#f1ede3')] : priestly ? [rgb('#efe9dc'), rgb('#2a4a8a'), rgb('#5a2675'), rgb('#a3201c')] : [jit(rgb(style.sash), 0.1)],
     // 祭司的腰帶很長，兩端垂到腳踝附近（傳統的說法，屬推測）
-    sashEnds: priestly ? 0.22 : female ? 0.75 : r() < 0.5 ? 0.82 : 0.99,
+    sashEnds: linen ? 0.3 : priestly ? 0.22 : female ? 0.75 : r() < 0.5 ? 0.82 : 0.99,
     // 祭司在聖所赤腳供職（傳統推測）
     feet: priestly || (child && r() < 0.5) ? 'bare' : 'sandal',
     highPriest: kind === 'highPriest',
