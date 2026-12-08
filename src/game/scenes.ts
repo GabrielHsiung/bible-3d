@@ -27,7 +27,7 @@ export interface SceneProps {
   onReady?: () => void
 }
 
-export type SceneId = 'tabernacle' | 'jerusalem' | 'herod' | 'solomon'
+export type SceneId = 'tabernacle' | 'jerusalem' | 'herod' | 'solomon' | 'galilee'
 
 export interface SceneDef {
   id: SceneId
@@ -52,6 +52,8 @@ const herodMod = import.meta.glob<{ default: ComponentType<SceneProps> }>('../sc
 const herodLoader = Object.values(herodMod)[0]
 const solomonMod = import.meta.glob<{ default: ComponentType<SceneProps> }>('../scenes/Solomon/index.tsx')
 const solomonLoader = Object.values(solomonMod)[0]
+const galileeMod = import.meta.glob<{ default: ComponentType<SceneProps> }>('../scenes/Galilee/index.tsx')
+const galileeLoader = Object.values(galileeMod)[0]
 
 export const SCENES: Record<SceneId, SceneDef> = {
   tabernacle: {
@@ -94,6 +96,16 @@ export const SCENES: Record<SceneId, SceneDef> = {
     building: !solomonLoader,
     signalsReady: true,
   },
+  galilee: {
+    id: 'galilee',
+    name: '加利利',
+    sub: '主後一世紀的春天・迦百農、加利利海、拿撒勒・路 4、可 1–4',
+    Component: lazy(galileeLoader ?? (() => Promise.resolve({ default: BuildingScene }))),
+    spawn: [0, 0],
+    music: 'camp',
+    building: !galileeLoader,
+    signalsReady: true,
+  },
 }
 
 // 網址 ?scene=herod：開機後直接進入希律聖殿（給截圖與預覽用）
@@ -104,4 +116,9 @@ if (typeof location !== 'undefined' && new URLSearchParams(location.search).get(
 // 網址 ?scene=solomon：開機後直接進入所羅門聖殿
 if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('scene') === 'solomon' && !SCENES.solomon.building) {
   setTimeout(() => void import('./shell').then((m) => m.useShell.getState().enter('solomon', 'explore')), 0)
+}
+
+// 網址 ?scene=galilee：開機後直接進入加利利
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('scene') === 'galilee' && !SCENES.galilee.building) {
+  setTimeout(() => void import('./shell').then((m) => m.useShell.getState().enter('galilee', 'explore')), 0)
 }
