@@ -254,7 +254,7 @@ function cityWalls(p: Parts) {
   const top = YW + h
   const gate: Hole = { a: WALL.gate0, b: WALL.gate1, y0: YW - 10, y1: YW + WALL.gateH }
   // 東牆（城外的一面在汲淪谷坡上，牆腳往下延伸）
-  wallZ(p, 'lime', WALL.north - 150, WALL.south + t / 2, WALL.east, t, YW - 6, h + 6, [gate], lime)
+  wallZ(p, 'lime', WALL.north, WALL.south + t / 2, WALL.east, t, YW - 6, h + 6, [gate], lime)
   // 西牆
   wallZ(p, 'lime', WALL.north, WALL.south + t / 2, WALL.west, t, YW - 6, h + 6, [gate], lime)
   // 南牆
@@ -317,8 +317,7 @@ function upperCity(p: Parts) {
 
   // 城裡其餘的房子（走不到，只畫）：北邊一路到聖殿山、南邊到南牆
   seedS = 99
-  for (let z = -46; z > -276; z -= 11 + rr() * 3) {
-    if (z < WALL.north + 4 && z > WALL.north - 4) continue
+  for (let z = -46; z > WALL.north + 4; z -= 11 + rr() * 3) {
     let x = WALL.west + 3
     while (x < WALL.east - 3) {
       const w = 7 + rr() * 5
@@ -335,7 +334,7 @@ function upperCity(p: Parts) {
     }
   }
   // 城牆以東（走不到）：沿著東牆往北的下城屋頂
-  for (let z = -70; z > -270; z -= 12) for (let x = WALL.east + 6; x < -24; x += 12 + rr() * 4) house(p, x, x + 7 + rr() * 3, z - 8, z, 3.5 + rr() * 3, null, false, groundH(x + 4, z - 4) - 0.2)
+  for (let z = -70; z > -140; z -= 12) for (let x = WALL.east + 6; x < -40; x += 12 + rr() * 4) house(p, x, x + 7 + rr() * 3, z - 8, z, 3.5 + rr() * 3, null, false, groundH(x + 4, z - 4) - 0.2)
 }
 
 /** 上房：下層封閉（儲藏室），外梯上樓；樓上大廳裡有 U 形矮桌、三面的臥榻、油燈 */
@@ -899,12 +898,12 @@ function golgotha(p: Parts) {
 /* ---------------- 遠處的聖殿（只畫） ---------------- */
 function temple(p: Parts) {
   seedS = 61
-  const X0 = -220
-  const X1 = -30
-  const Z0 = -560
-  const Z1 = -280
+  const X0 = -175
+  const X1 = -22
+  const Z0 = -430
+  const Z1 = -152
   const g = 6
-  const T = 20
+  const T = 24
   const add = (k: MatKey, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: string | THREE.Color) => p.B(k, x0, x1, y0, y1, z0, z1, c, false)
   // 平台與擋土牆
   add('lime', X0, X1, g - 4, T, Z0, Z1, '#e6dcc4')
@@ -920,13 +919,17 @@ function temple(p: Parts) {
   add('lime', X0, X0 + 9, T, T + 9, Z0, Z1 - 14, '#e6dcc4')
   add('lime', X0, X1, T, T + 9, Z0, Z0 + 9, '#e6dcc4')
   for (let z = Z0 + 10; z < Z1 - 16; z += 4) add('dark', X1 - 9.02, X1 - 8.98, T, T + 6.5, z, z + 2.3, '#2a2622')
-  // 內院的牆與聖所
-  add('lime', -170, -70, T, T + 12, -470, -360, '#ece3d0')
-  add('lime', -150, -96, T + 12, T + 44, -432, -398, '#f0e8d6')
-  add('lime', -100, -92, T + 12, T + 52, -444, -386, '#f2ead8')
-  add('gold', -92, -91.6, T + 26, T + 50, -440, -390, '#d8b060')
-  add('dark', -91.6, -91.5, T + 14, T + 40, -421, -409, '#1a1410')
-  add('gold', -100.5, -91.5, T + 52, T + 53.2, -444, -386, '#d8b060')
+  // 內院的牆與聖所（正面朝東，對著橄欖山）
+  const SC = -292
+  add('lime', -140, -46, T, T + 12, SC - 52, SC + 52, '#ece3d0')
+  for (let z = SC - 50; z < SC + 50; z += 6) p.sparks.push([-45.5, T + 12.6, z, 0.7])
+  add('lime', -122, -70, T + 12, T + 44, SC - 13, SC + 13, '#f0e8d6')
+  add('lime', -74, -66, T + 12, T + 52, SC - 27, SC + 27, '#f2ead8')
+  add('gold', -66, -65.6, T + 26, T + 50, SC - 24, SC + 24, '#d8b060')
+  add('dark', -65.6, -65.5, T + 14, T + 40, SC - 6, SC + 6, '#1a1410')
+  add('gold', -74.5, -65.5, T + 52, T + 53.2, SC - 27, SC + 27, '#d8b060')
+  // 祭壇（內院，聖所前）
+  add('lime', -60, -52, T + 12, T + 16, SC - 4, SC + 4, '#d8ccb2')
   // 安東尼亞樓（西北角）
   add('lime', X0 - 30, X0 + 10, g - 2, T + 18, Z0 - 30, Z0 + 10, '#ddd0b4')
   for (const [x, z] of [
@@ -939,7 +942,7 @@ function temple(p: Parts) {
   // 燈火：柱廊上與祭壇的火
   for (let x = X0 + 6; x < X1; x += 14) p.sparks.push([x, T + 16.5, Z1 + 0.5, 1.2])
   for (let z = Z0 + 10; z < Z1; z += 16) p.sparks.push([X1 + 0.5, T + 9.5, z, 1.0])
-  p.sparks.push([-82, T + 14, -415, 4], [-70, T + 13, -380, 2])
+  p.sparks.push([-56, T + 17.5, SC, 4.5], [-58, T + 17, SC + 2, 3], [-50, T + 13, SC - 30, 1.6], [-50, T + 13, SC + 30, 1.6])
 }
 
 /* ---------------- 看不見的牆（可走範圍） ---------------- */

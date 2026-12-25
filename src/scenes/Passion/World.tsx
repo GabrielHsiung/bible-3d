@@ -32,7 +32,8 @@ function makeMaterials(): Mats {
   const mud = mudMaps()
   const wd = woodMaps([1, 1])
   const ln = linenMaps([6, 6])
-  const std = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ vertexColors: true, ...p })
+  // 合併的方塊沒有底面：陰影要用雙面算，屋頂才擋得住月光
+  const std = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ vertexColors: true, shadowSide: THREE.DoubleSide, ...p })
   return {
     lime: std({ map: st.map, normalMap: st.normalMap, roughness: 0.88, normalScale: new THREE.Vector2(1.2, 1.2) }),
     plaster: std({ map: pl.map, normalMap: pl.normalMap, roughness: 0.92 }),
@@ -266,7 +267,7 @@ function oliveGeos() {
 function Trees({ built }: { built: Built }) {
   const quality = useStore((s) => s.quality)
   const { crown, trunk } = useMemo(oliveGeos, [])
-  const leaf = useMemo(() => new THREE.MeshStandardMaterial({ color: '#8a9a74', roughness: 0.85, vertexColors: true }), [])
+  const leaf = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b4bc9c', roughness: 0.8, vertexColors: true }), [])
   const bark = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), [])
   const shrub = useMemo(() => {
     const g = new THREE.IcosahedronGeometry(0.6, 0)
@@ -318,8 +319,8 @@ function Kidron() {
   const mist = useMemo(() => {
     let s = 5
     const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296)
-    const night = Array.from({ length: quality === 'low' ? 5 : 10 }, () => ({ x: -10 + r() * 20, y: 0.8 + r() * 1.5, z: -80 + r() * 140, w: 26 + r() * 30, h: 4 + r() * 3, o: 0.35 + r() * 0.25, dawn: false }))
-    const dawn = Array.from({ length: quality === 'low' ? 4 : 8 }, () => ({ x: -260 + r() * 40, y: YQ + 0.6 + r() * 1.2, z: -40 + r() * 70, w: 16 + r() * 20, h: 3 + r() * 2.5, o: 0.3 + r() * 0.3, dawn: true }))
+    const night = Array.from({ length: quality === 'low' ? 5 : 10 }, () => ({ x: -10 + r() * 20, y: 1.2 + r() * 1.5, z: -80 + r() * 140, w: 22 + r() * 24, h: 3.5 + r() * 2.5, o: 0.18 + r() * 0.16, dawn: false }))
+    const dawn = Array.from({ length: quality === 'low' ? 4 : 7 }, () => ({ x: -262 + r() * 50, y: YQ + 1.2 + r() * 1.5, z: -50 + r() * 90, w: 12 + r() * 14, h: 3 + r() * 2, o: 0.1 + r() * 0.12, dawn: true }))
     return [...night, ...dawn]
   }, [quality])
   const refs = useRef<(THREE.Mesh | null)[]>([])

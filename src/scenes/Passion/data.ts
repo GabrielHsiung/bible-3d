@@ -32,7 +32,7 @@ export const PAVE = 0.05
 /** 上城大街（東西向）：z ∈ [STREET.z0, STREET.z1] */
 export const STREET = { x0: -204, x1: -68, z0: -13, z1: -7, zc: -10 }
 /** 城牆：東牆中心 x、西牆中心 x、南牆中心 z；厚 3 m，高 9 m；城門開口 z ∈ [-12.5, -7.5] */
-export const WALL = { east: -68, west: -205, south: 51, north: -130, t: 3, h: 9, gate0: -12.5, gate1: -7.5, gateH: 5.2 }
+export const WALL = { east: -68, west: -205, south: 51, north: -150, t: 3, h: 9, gate0: -12.5, gate1: -7.5, gateH: 5.2 }
 
 /** 古台階路：從東城門外（x0，頂端 = YW）往東下到汲淪谷的西坡（x1） */
 export const STEPS = { x0: -66.5, x1: -14, z0: -12.2, z1: -7.8, n: 132 }
@@ -93,7 +93,7 @@ export const BOUNDS = { kidron: { x0: -66.5, x1: 96, z0: -62, z1: 48 }, west: { 
 
 /** 月亮（逾越節在尼散月十四日，正是滿月）與清晨的太陽 */
 export const MOON_DIR: [number, number, number] = [0.42, 0.58, 0.7]
-export const SUN_DIR: [number, number, number] = [0.955, 0.13, -0.26]
+export const SUN_DIR: [number, number, number] = [0.93, 0.3, -0.21]
 
 export interface Poi {
   id: string
@@ -285,8 +285,8 @@ export const POIS: Poi[] = [
   {
     id: 'temple',
     name: '遠處的聖殿',
-    pos: [40, YG, -36],
-    radius: 9,
+    pos: [33, YG, -16],
+    radius: 4,
     refs: ['可 13:1-2', '約 2:20'],
     confidence: 'arch',
     note: '從橄欖山腳往西北看，就是希律重修的聖殿：聖殿山的平台、皇家柱廊與高高的聖所正面。前幾天門徒才指著說「何等的石頭！何等的殿宇！」耶穌說將來沒有一塊石頭留在石頭上。這裡的聖殿只是遠景，大小約為實際的一半；走進去請到「自由探索・希律聖殿」。',
@@ -380,7 +380,7 @@ export const PLACES: { id: string; name: string; at: [number, number, number]; l
   { id: 'gethsemane', name: '客西馬尼', at: [33, YG, -10], look: [55, YG + 1, -20] },
   { id: 'pray', name: '禱告的大石頭', at: [ROCK.x - 3, YG, ROCK.z + 5], look: [ROCK.x, YG + 0.6, ROCK.z] },
   { id: 'oilpress', name: '油醡洞', at: [77, YG, -22], look: [88, YG + 1, -22] },
-  { id: 'temple', name: '從客西馬尼看聖殿', at: [36, YG, -36], look: [-120, 40, -420] },
+  { id: 'temple', name: '從客西馬尼看聖殿', at: [33, YG, -14], look: [-80, 40, -290] },
   { id: 'palace', name: '希律王宮', at: [-172, YW + PAVE, -10], look: [-175, YW + 6, -30] },
   { id: 'wgate', name: '西城門（往各各他）', at: [-196, YW + PAVE, -10], look: [-230, YW, -15] },
   { id: 'golgotha', name: '各各他', at: [-218, YW - 2, 2], look: [GOLGOTHA.x, YQ + 8, GOLGOTHA.z] },

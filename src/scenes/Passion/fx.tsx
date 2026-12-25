@@ -29,7 +29,7 @@ export function TodDriver() {
     const k = 1 - Math.exp(-dt * 0.9)
     tod.v += (want - tod.v) * k
     if (Math.abs(want - tod.v) < 0.002) tod.v = want
-    tod.exposure = THREE.MathUtils.lerp(2.35, 1.05, tod.v)
+    tod.exposure = THREE.MathUtils.lerp(2.35, 1.22, tod.v)
     useP.getState().setDawn(tod.v > 0.5)
   })
   return null
@@ -118,9 +118,9 @@ export function PassionSky() {
 }
 
 /* ---------------- 月光／陽光、天光、霧 ---------------- */
-const C_MOON = new THREE.Color('#9fb6e8')
+const C_MOON = new THREE.Color('#8eaef0')
 const C_SUN = new THREE.Color('#ffb27a')
-const H_SKY_N = new THREE.Color('#33476e')
+const H_SKY_N = new THREE.Color('#2e4778')
 const H_SKY_D = new THREE.Color('#8ea6cc')
 const H_GND_N = new THREE.Color('#17140f')
 const H_GND_D = new THREE.Color('#6e5c4a')
@@ -169,7 +169,7 @@ export function PassionLights() {
     if (hm) {
       hm.color.copy(H_SKY_N).lerp(H_SKY_D, v)
       hm.groundColor.copy(H_GND_N).lerp(H_GND_D, v)
-      hm.intensity = THREE.MathUtils.lerp(0.62, 0.62, v)
+      hm.intensity = THREE.MathUtils.lerp(0.62, 0.85, v)
     }
     const f = scene.fog as THREE.FogExp2 | null
     if (f) {

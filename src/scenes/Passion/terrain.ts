@@ -44,10 +44,10 @@ export function groundH(x: number, z: number) {
     h = YG * ss(4, 28, x)
   } else {
     // 橄欖山：往東升高
-    h = YG + (x - 96) * 0.32 + fbm(x, z) * 8 * ss(96, 160, x)
+    h = YG + (x - 96) * 0.42 + fbm(x, z) * 8 * ss(96, 160, x)
   }
   // 谷地往北、往南都緩緩升高（可走範圍外）
-  if (x > -66 && x < 96) h += (ss(-60, -140, z) * 10 + ss(46, 120, z) * 8) * (1 - ss(-4, 4, -Math.abs(x)) * 0.6)
+  if (x > -66 && x < 96) h += (ss(-60, -140, z) * 3 + ss(46, 120, z) * 8) * (1 - ss(-4, 4, -Math.abs(x)) * 0.6)
 
   // 石橋兩頭的引道
   if (z > BRIDGE.z0 - 1.5 && z < BRIDGE.z1 + 1.5) {
@@ -176,12 +176,12 @@ export function farH(x: number, z: number) {
   const cz = Math.min(NEAR.z1, Math.max(NEAR.z0, z))
   const d = Math.hypot(x - cx, z - cz)
   // 城裡（北邊，到聖殿山為止）：上城台地
-  if (x > -206 && x < -68 && z < NEAR.z0 && z > -278) return YW
+  if (x > -206 && x < -68 && z < NEAR.z0 && z > -150) return YW
   // 聖殿山四周的谷地（平台的擋土牆從這裡升起）
-  const tk = (1 - ss(0, 60, Math.max(-240 - x, x + 20, 0))) * (1 - ss(0, 60, Math.max(-620 - z, z + 280, 0)))
+  const tk = (1 - ss(0, 50, Math.max(-215 - x, x + 15, 0))) * (1 - ss(0, 50, Math.max(-470 - z, z + 152, 0)))
   const base = groundH(x, z)
   const hills = ss(0, 900, d) * (40 + fbm(x * 0.5, z * 0.5) * 60) + ss(800, 6000, d) * 160
-  const olives = ss(0, 260, x - NEAR.x1) * 60 * (1 - ss(1200, 3000, x))
+  const olives = ss(-10, 300, x - NEAR.x1) * 95 * (1 - ss(1200, 3000, x))
   const nat = Math.min(base, YW + 30) + (hills + olives + fbm(x * 2, z * 2) * 6 * ss(0, 200, d)) * (1 - tk)
   return nat * (1 - tk) + 4 * tk
 }
