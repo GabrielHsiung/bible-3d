@@ -129,7 +129,6 @@ const PLAST = ['#efe7d8', '#e8dfcd', '#f4ede0', '#e2d7c3']
 const plast = () => pick(PLAST)
 const ROCKC = ['#d8ccb2', '#cfc1a4', '#ddd2ba', '#c8b99c']
 const rock = () => pick(ROCKC)
-const WOOD = '#7a5a3e'
 
 /** 沿 x 方向的牆（中心 z = zc、厚 t），可開洞 */
 function wallX(p: Parts, k: MatKey, x0: number, x1: number, zc: number, t: number, y0: number, h: number, holes: Hole[], color: () => string, collide = true) {

@@ -1,0 +1,2 @@
+/* 最後一週路線的 HUD（沿用 Galilee/galilee.css 的 gl-* 類別與 src/index.css 的 card、badge、iconbar、zone、hint、joystick） */
+.pa-loading { color: var(--ink-dim); font-size: 13px; }
