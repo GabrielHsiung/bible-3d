@@ -387,14 +387,14 @@ function TombLight() {
     }
     const dust = new THREE.BufferGeometry()
     dust.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    const dustM = new THREE.PointsMaterial({ color: '#ffe0b0', size: 0.025, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
+    const dustM = new THREE.PointsMaterial({ color: '#ffe0b0', size: 0.012, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
     return { geo: g, mat, dust, dustM }
   }, [])
   const pts = useRef<THREE.Points>(null)
   useFrame((st) => {
     const v = THREE.MathUtils.smoothstep(tod.v, 0.6, 1)
     mat.uniforms.uAmt.value = v * 0.16
-    dustM.opacity = v * 0.9
+    dustM.opacity = v * 0.6
     if (pts.current) pts.current.position.y = Math.sin(st.clock.elapsedTime * 0.2) * 0.05
   })
   return (

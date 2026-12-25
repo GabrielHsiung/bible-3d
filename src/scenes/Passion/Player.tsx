@@ -10,7 +10,7 @@ import { Person, STYLES } from '../../components/Person'
 import { input, view } from '../../store'
 import { useStore } from '../../store'
 import { CAIAPHAS, CAVE, GARDEN, GOLGOTHA, HOUSE, PALACE, POIS, SPAWN, STEPS, TGARDEN, TOMB, WALL, Y1 } from './data'
-import { useP } from './state'
+import { shotCam, useP } from './state'
 import { surfaceY } from './terrain'
 import { CTRL, RUN, WALK } from './walkcfg'
 
@@ -111,6 +111,13 @@ export function PassionPlayer({ background }: { background: boolean }) {
       return
     }
 
+    // ---- 截圖用的固定鏡頭 ----
+    if (shotCam.v) {
+      cam.position.set(...shotCam.v.pos)
+      cam.lookAt(...shotCam.v.look)
+      return
+    }
+
     // ---- 鳥瞰模式（C）：從高處看整條路線，拖曳轉向；玩家停住 ----
     if (useP.getState().cutaway) {
       if (!s.cut) {
@@ -200,10 +207,12 @@ export function PassionPlayer({ background }: { background: boolean }) {
 
     // ---- 第三人稱鏡頭 ----
     const inside = h.area === '上房・樓上大廳' || h.area === '油醡洞' || h.area === '空墳墓'
-    let wantDist = h.area === '空墳墓' ? 2.6 : inside ? 3.6 : 5.4
+    // 墓室太窄：鏡頭拉到肩後、接近第一人稱，並把角色藏起來
+    let wantDist = h.area === '空墳墓' ? 0.55 : inside ? 3.6 : 5.4
     const portrait = state.size.width < state.size.height
-    if (portrait) wantDist *= 1.3
+    if (portrait && h.area !== '空墳墓') wantDist *= 1.3
     s.dist += (wantDist - s.dist) * Math.min(1, dt * 1.5)
+    if (visual.current) visual.current.visible = s.dist > 1.2
     const moving = Math.min(1, speed.current / WALK)
     s.bob += dt * (1.6 + speed.current * 0.28) * Math.PI
     tmp.set(nx, ny + 0.75, nz)

@@ -116,7 +116,7 @@ function npcList(built: Built): NpcDef[] {
   out.push({ style: ROMAN, at: [-169.4, YW + 0.05, PALACE.z1 + 0.9], yaw: 0, action: 'idle', seed: 63, carry: 'staff' })
 
   // ---- 客西馬尼 ----
-  out.push({ style: JESUS, at: [ROCK.x - 0.2, YG, ROCK.z + 1.45], yaw: Math.PI, action: 'pray', seed: 70 })
+  out.push({ style: JESUS, at: [ROCK.x - 0.2, YG, ROCK.z + 1.45], yaw: Math.PI, action: 'kneel', seed: 70 })
   // 睡著的彼得、雅各、約翰
   ;[
     [47, -19, S[1]],

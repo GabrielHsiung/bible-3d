@@ -66,3 +66,6 @@ export function resetTod() {
 
 /** 會動的火（火把隊的火把）：位置每幀更新 */
 export const dynFlames: { x: number; y: number; z: number; s: number }[] = []
+
+/** 截圖用的固定鏡頭（window.__passionShot(pos, look)；傳 null 取消） */
+export const shotCam: { v: { pos: [number, number, number]; look: [number, number, number] } | null } = { v: null }

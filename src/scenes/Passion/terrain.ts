@@ -5,7 +5,7 @@
  * 西城門外往下是採石場的谷底（y = YQ），中間留著各各他的岩丘；再往西是鑿墓的岩壁。
  */
 import * as THREE from 'three'
-import { BRIDGE, CAVE, CLIFF, GOLGOTHA, STEPS, TGARDEN, YG, YQ, YW, bankY } from './data'
+import { BRIDGE, CAVE, CLIFF, GOLGOTHA, STEPS, TGARDEN, TOMB, YG, YQ, YW, bankY } from './data'
 
 export const ss = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
@@ -73,7 +73,11 @@ export function groundH(x: number, z: number) {
   // 園子：平的谷底
   if (x > TGARDEN.x0 - 1 && x < TGARDEN.x1 && z > TGARDEN.z0 && z < TGARDEN.z1) h = Math.min(h, YQ)
   // 鑿墓的岩壁底下（岩塊蓋住）
-  if (x > CLIFF.x0 - 1 && x < CLIFF.x1 + 0.3 && z > CLIFF.z0 - 1 && z < CLIFF.z1 + 1) h = Math.min(h, YQ - 0.6)
+  if (x > CLIFF.x0 - 1 && x < CLIFF.x1 + 0.3 && z > CLIFF.z0 - 1 && z < CLIFF.z1 + 1) {
+    // 墓前小院的入口：地面貼著小院的石地（低 2 cm），不留落差
+    const court = z > TOMB.court.z0 - 1.6 && z < TOMB.court.z1 + 1.6 && x > TOMB.court.x0 + 1.4
+    h = Math.min(h, court ? YQ - 0.02 : YQ - 0.6)
+  }
   return h
 }
 

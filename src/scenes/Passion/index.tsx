@@ -19,7 +19,7 @@ import { Animals, BAND_TORCHES, People, campFires } from './life'
 import { Crowd } from './crowd'
 import { PassionPlayer } from './Player'
 import { PassionHUD } from './HUD'
-import { resetTod, useP, type TodMode } from './state'
+import { resetTod, shotCam, useP, type TodMode } from './state'
 
 const NO_FX = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nofx')
 const DPR: Record<Quality, number> = { high: 1.75, medium: 1.25, low: 1 }
@@ -41,6 +41,7 @@ function InfoHook() {
     w.__passionInfo = () => ({ ...gl.info.render })
     w.__passionGo = (at: [number, number, number], look: [number, number, number]) => useP.getState().go(at, look)
     w.__passionTod = (m: TodMode) => useP.getState().setTodMode(m)
+    w.__passionShot = (pos: [number, number, number] | null, look: [number, number, number]) => void (shotCam.v = pos ? { pos, look } : null)
     w.__passionTotal = () => {
       let tris = 0
       let meshes = 0
@@ -99,6 +100,7 @@ export default function PassionScene({ mode, chapter, paused, background, onRead
   useState(() => {
     useP.getState().reset()
     resetTod()
+    shotCam.v = null
     resetMaterials()
     const st = useStore.getState()
     st.setPhase('play')
