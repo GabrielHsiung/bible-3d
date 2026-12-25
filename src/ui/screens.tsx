@@ -2,7 +2,6 @@
  * E-3／E-4：開機、標題、主選單、章節、模式、圖鑑、製作群。
  */
 import { useEffect, useState } from 'react'
-import { ITEMS } from '../data/tabernacle'
 import { useShell, chapterProgress } from '../game/shell'
 import { ACTS, CHAPTERS, chapterNumeral } from '../game/chapters'
 import { MODES, MODE_NAME } from '../game/modes'
@@ -127,7 +126,7 @@ export function MainMenu() {
       : { id: 'continue', label: '開始旅程', desc: '從第一章開始：西乃山下，地中央的帳幕。', onSelect: () => enter('tabernacle', 'chapter', 1) },
     { id: 'chapters', label: '故事章節', desc: '三幕十二章：從曠野的帳幕到殿中的人子。', onSelect: () => go('chapters') },
     { id: 'modes', label: '遊戲模式', desc: '自由探索、時空綜觀、導覽、攝影、測驗。', onSelect: () => go('modes') },
-    { id: 'codex', label: '圖鑑', tag: '即將推出', desc: '收集看過的器具、地點與人物。', onSelect: () => go('codex') },
+    { id: 'codex', label: '圖鑑', desc: '收集看過的器具、地點與人物，對照肘數、經文與可信度；也可以在這裡進入經文測驗。', onSelect: () => go('codex') },
     { id: 'settings', label: '設定', desc: '畫質、音量、字幕、肘的標準、操作說明。', onSelect: () => go('settings') },
     { id: 'credits', label: '製作群', desc: '這個作品是怎麼做出來的。', onSelect: () => go('credits') },
   ]
@@ -275,41 +274,13 @@ export function Modes() {
     desc: m.desc + (m.scene && SCENES[m.scene].building ? '（場景建置中）' : ''),
     tag: m.soon ? '即將推出' : m.scene && SCENES[m.scene].building ? '建置中' : undefined,
     disabled: m.soon,
-    onSelect: () => m.scene && enter(m.scene, m.id),
+    onSelect: () => (m.id === 'quiz' ? go('quiz') : m.scene && enter(m.scene, m.id)),
   }))
   return (
     <section className="page modes">
       <PageHead kicker="遊戲" title="模式" onBack={() => go('menu')} />
       <MenuList items={items} onBack={() => go('menu')} memo="modes" />
       <KeyHints>↑↓ 選擇　Enter 確認　Esc 返回</KeyHints>
-    </section>
-  )
-}
-
-/* ---------------- 圖鑑（空殼） ---------------- */
-export function Codex() {
-  const go = useShell((s) => s.go)
-  const visited = useShell((s) => s.save.visited)
-  useMenuKeys({ back: () => (ui.back(), go('menu')), enter: () => (ui.back(), go('menu')) })
-  const n = ITEMS.filter((i) => visited.includes(i.id)).length
-  return (
-    <section className="page codex">
-      <PageHead kicker="收藏" title="圖鑑" onBack={() => go('menu')} />
-      <p className="soon-line">
-        <span>即將推出</span>器具、地點與人物的完整圖鑑。現在先記錄你在會幕中看過的器具：{n}／{ITEMS.length}
-      </p>
-      <div className="codex-grid">
-        {ITEMS.map((it, k) => {
-          const seen = visited.includes(it.id)
-          return (
-            <div key={it.id} className={`codex-tile${seen ? ' seen' : ''}`} style={{ animationDelay: `${0.1 + k * 0.03}s` }}>
-              <span className="codex-n" aria-hidden />
-              {seen ? it.name : '未發現'}
-            </div>
-          )
-        })}
-      </div>
-      <KeyHints>Esc 返回</KeyHints>
     </section>
   )
 }

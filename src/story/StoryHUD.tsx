@@ -10,6 +10,7 @@ import { chapterNumeral } from '../game/chapters'
 import { startAudio } from '../audio/ui'
 import { audio } from '../audio'
 import { STORY_CHAPTERS } from './registry'
+import { CODEX_BY_ID, codexForChapter } from '../data/codex'
 import { Chapter3HUD } from './Chapter3HUD'
 import { clock, currentStep, nextLine, skipCine, startStory, stopStory, storyAct, useStory } from './engine'
 
@@ -342,7 +343,8 @@ function Done() {
   const done = useStory((s) => s.done)
   if (!result || !ch) return null
   const pct = Math.round((done.length / ch.steps.length) * 100)
-  const codex = ch.codex.map((id) => ITEMS.find((i) => i.id === id)).filter(Boolean)
+  // K-2：章節的器具＋這一章解鎖的圖鑑條目（五祭、大祭司服裝、人物…）
+  const codex = [...ch.codex.map((id) => CODEX_BY_ID.get(id) ?? ITEMS.find((i) => i.id === id)), ...codexForChapter(ch.n).filter((e) => !ch.codex.includes(e.id))].filter(Boolean)
   return (
     <div className="ui st-done">
       <div className="st-done-box">

@@ -1,16 +1,20 @@
 /**
  * 遊戲外框：蓋在場景上面的所有畫面（開機、標題、選單、載入、暫停、通知）。
  */
-import { useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { useShell } from '../game/shell'
 import { CHAPTERS, chapterNumeral } from '../game/chapters'
 import { useStore } from '../store'
 import { ui } from '../audio/ui'
-import { Boot, Chapters, Codex, Credits, MainMenu, Modes, SettingsPage, Title } from './screens'
+import { Boot, Chapters, Credits, MainMenu, Modes, SettingsPage, Title } from './screens'
 import { LoadingScreen } from './Loading'
 import { PauseButton, PauseMenu } from './Pause'
 
-const MENUS = new Set(['menu', 'chapters', 'modes', 'codex', 'settings', 'credits'])
+// K-2 圖鑑、K-3 測驗：資料較多，用到時才載入
+const Codex = lazy(() => import('./Codex'))
+const Quiz = lazy(() => import('./Quiz'))
+
+const MENUS = new Set(['menu', 'chapters', 'modes', 'codex', 'quiz', 'settings', 'credits'])
 
 function Toast() {
   const toast = useShell((s) => s.toast)
@@ -91,7 +95,10 @@ export function Shell() {
           {screen === 'menu' && <MainMenu />}
           {screen === 'chapters' && <Chapters />}
           {screen === 'modes' && <Modes />}
-          {screen === 'codex' && <Codex />}
+          <Suspense fallback={null}>
+            {screen === 'codex' && <Codex />}
+            {screen === 'quiz' && <Quiz />}
+          </Suspense>
           {screen === 'settings' && <SettingsPage />}
           {screen === 'credits' && <Credits />}
         </div>

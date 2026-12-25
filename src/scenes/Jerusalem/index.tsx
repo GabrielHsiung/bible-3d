@@ -16,6 +16,7 @@ import { CameraRig, City, Clouds, DEFAULT_FOCUS, Effects, Highlights, Labels, Li
 import { JerusalemHUD } from './HUD'
 import { useJ } from './state'
 import { EVENTS } from './timeline'
+import { useCodexNear } from '../../game/codex'
 
 export interface JerusalemProps {
   mode?: string
@@ -35,6 +36,7 @@ const shellLoader = Object.values(shellMod)[0]
 const NO_FX = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nofx')
 
 export default function Jerusalem({ paused = false, background = false, onReady, onExit, initialEvent }: JerusalemProps) {
+  useCodexNear(useJ, (s) => (s.sel == null ? null : EVENTS[s.sel]?.id), 'jer') // K-2 圖鑑：看過的時期就收錄
   const quality = useStore((s) => s.quality)
   const start = useMemo(() => {
     const id = initialEvent ?? new URLSearchParams(location.search).get('ev') ?? EVENTS[0].id
