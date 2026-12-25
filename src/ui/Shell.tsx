@@ -9,6 +9,7 @@ import { ui } from '../audio/ui'
 import { Boot, Chapters, Credits, MainMenu, Modes, SettingsPage, Title } from './screens'
 import { LoadingScreen } from './Loading'
 import { PauseButton, PauseMenu } from './Pause'
+import '../game/score' // D-3 章節配樂與過場淡入淡出
 
 // K-2 圖鑑、K-3 測驗：資料較多，用到時才載入
 const Codex = lazy(() => import('./Codex'))

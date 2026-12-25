@@ -2,6 +2,7 @@ import { Ambience } from './ambience'
 import { impulseResponse } from './dsp'
 import { Music } from './music'
 import type { Zone } from '../store'
+import type { ThemeId } from './themes'
 
 type V3 = { x: number; y: number; z: number }
 
@@ -62,6 +63,8 @@ class AudioEngine {
   private C = 0.445
   private volume = 0.85
   private mix = { music: 0.8, sfx: 0.8 }
+  /** D-3：目前要的配樂主題、過場、載入淡出（音訊啟動前也記住） */
+  private want: { theme: ThemeId; cine: boolean; duck: number } = { theme: 'camp', cine: false, duck: 1 }
 
   get started() {
     return !!this.ctx
@@ -89,6 +92,9 @@ class AudioEngine {
     this.g.master.gain.setValueAtTime(0, now)
     this.g.master.gain.linearRampToValueAtTime(this.muted ? 0 : this.volume, now + 4)
     this.g.amb.setAltar({ x: 20 * this.C, y: 3 * this.C + 0.6, z: 0 })
+    this.g.music.setTheme(this.want.theme, now, true)
+    this.g.music.setCine(this.want.cine, now)
+    this.g.music.setDuck(this.want.duck, now, 0.1)
     // 排程器：每 250 毫秒把未來 1.5 秒的事件排好
     const tick = () => {
       if (!this.g || !this.ctx) return
@@ -138,6 +144,31 @@ class AudioEngine {
       if (instant) p.setValueAtTime(v, t)
       else p.setTargetAtTime(v, t, 0.15)
     }
+  }
+
+  /** D-3 換配樂主題（淡出 → 換調 → 淡入） */
+  setTheme(id: ThemeId, fade = 1.8) {
+    if (this.want.theme === id) return
+    this.want.theme = id
+    if (this.ctx && this.g) this.g.music.setTheme(id, this.ctx.currentTime, false, fade)
+  }
+
+  /** D-3 故事過場：合唱鋪底升起、琴與笛退後 */
+  setCine(on: boolean) {
+    if (this.want.cine === on) return
+    this.want.cine = on
+    if (this.ctx && this.g) this.g.music.setCine(on, this.ctx.currentTime)
+  }
+
+  /** D-3 載入畫面淡出（0）／回到遊戲淡入（1） */
+  setDuck(v: number, secs = 1.2) {
+    if (this.want.duck === v) return
+    this.want.duck = v
+    if (this.ctx && this.g) this.g.music.setDuck(v, this.ctx.currentTime, secs)
+  }
+
+  get theme() {
+    return this.want.theme
   }
 
   /** 每幀呼叫 */
@@ -196,12 +227,13 @@ export const audio = new AudioEngine()
  * 離線自我測試：把整套聲音在 OfflineAudioContext 裡算幾秒，回報音量。
  * 在 console 執行 `await __tabernacleAudio.selfTest()`。
  */
-export async function audioSelfTest(seconds = 8, sacred = false) {
+export async function audioSelfTest(seconds = 8, sacred = false, theme: ThemeId = 'camp') {
   const sr = 22050
   const ctx = new OfflineAudioContext(2, Math.floor(sr * seconds), sr)
   const g = build(ctx)
   g.master.gain.value = 0.85
   if (sacred) g.music.setSacred(1, 0)
+  if (theme !== 'camp') g.music.setTheme(theme, 0, true)
   g.amb.setAltar({ x: 8.9, y: 2, z: 0 })
   g.music.tick(0, seconds)
   g.amb.tick(0, seconds, { x: 12, y: 2, z: 0 }, sacred)

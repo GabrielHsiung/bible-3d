@@ -148,9 +148,11 @@ export function makeRound(visited: readonly string[], completed: readonly number
   const used = new Set<string>()
   const add = (q: Question | null) => {
     if (!q || out.length >= n) return false
+    // 同一題、或同一個圖鑑條目不重複出現
     const key = q.prompt
-    if (used.has(key)) return false
+    if (used.has(key) || (q.codex && used.has(q.codex))) return false
     used.add(key)
+    if (q.codex) used.add(q.codex)
     out.push(q)
     return true
   }
