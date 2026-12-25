@@ -37,6 +37,15 @@ export interface SaveData {
   last: LastPlay | null
   /** J-1 故事章節的進度（key = 章節編號）：目前做到第幾步、完成時間 */
   story: Record<string, StoryProgress>
+  /** K-3 經文測驗：最高分（每輪 10 題）、玩過幾輪 */
+  quiz: QuizRecord
+}
+
+export interface QuizRecord {
+  best: number
+  plays: number
+  /** 最高分的時間戳（毫秒） */
+  at?: number
 }
 
 export interface StoryProgress {
@@ -52,7 +61,7 @@ const KEY = 'bible3d.save.v1'
 
 export const DEFAULT_SETTINGS: Settings = { quality: 'auto', music: 0.8, sfx: 0.8, caption: 'm', cubit: 'common' }
 
-const fresh = (): SaveData => ({ v: 1, settings: { ...DEFAULT_SETTINGS }, visited: [], completed: [], last: null, story: {} })
+const fresh = (): SaveData => ({ v: 1, settings: { ...DEFAULT_SETTINGS }, visited: [], completed: [], last: null, story: {}, quiz: { best: 0, plays: 0 } })
 
 /** localStorage 能不能用（第一次寫入時檢查） */
 export let storageOk = true
@@ -85,10 +94,17 @@ export function loadSave(): SaveData {
       completed: Array.isArray(d.completed) ? d.completed.filter((x) => typeof x === 'number') : [],
       last: d.last && typeof d.last.scene === 'string' && typeof d.last.mode === 'string' ? (d.last as LastPlay) : null,
       story: parseStory(d.story),
+      quiz: parseQuiz(d.quiz),
     }
   } catch {
     return fresh()
   }
+}
+
+function parseQuiz(v: unknown): QuizRecord {
+  const q = (v && typeof v === 'object' ? v : {}) as Partial<QuizRecord>
+  const num = (x: unknown) => (typeof x === 'number' && isFinite(x) ? Math.max(0, Math.round(x)) : 0)
+  return { best: Math.min(10, num(q.best)), plays: num(q.plays), ...(typeof q.at === 'number' ? { at: q.at } : {}) }
 }
 
 function parseStory(v: unknown): Record<string, StoryProgress> {

@@ -12,6 +12,7 @@ import { QUALITY_LOCKED, input, useStore, type Quality } from '../../store'
 import { Effects } from '../../components/Render'
 import { AudioDriver, QualityManager } from '../../experience/Runtime'
 import { useShell } from '../../game/shell'
+import { useCodexNear } from '../../game/codex'
 import type { SceneProps } from '../../game/scenes'
 import { Architecture, Bronzes, Sanctuary, SolomonLights, resetMaterials, useBuilt } from './World'
 import { Crowd, People } from './life'
@@ -77,6 +78,7 @@ function World({ background }: { background: boolean }) {
 }
 
 export default function SolomonScene({ mode, chapter, paused, background, onReady }: SceneProps) {
+  useCodexNear(useS, (s) => s.near, 'sol') // K-2 圖鑑：靠近重點就收錄
   const quality = useStore((s) => s.quality)
   const autoQ = useShell((s) => s.save.settings.quality === 'auto') && !QUALITY_LOCKED
   const drag = useRef<{ id: number; x: number; y: number } | null>(null)

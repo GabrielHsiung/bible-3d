@@ -17,7 +17,7 @@ export const MODES: ModeDef[] = [
   { id: 'overview', name: '時空綜觀', desc: '從橄欖山俯瞰耶路撒冷，拖動時間軸看三千年的變化。', scene: 'jerusalem' },
   { id: 'tour', name: '導覽', desc: '跟著祭司的路線慢慢走，字幕逐段講解。', scene: 'tabernacle' },
   { id: 'photo', name: '攝影', desc: '凍結畫面，用路徑追蹤算出寫實照片。', scene: 'tabernacle' },
-  { id: 'quiz', name: '測驗', desc: '用經文與器具的問答複習學過的內容。', soon: true },
+  { id: 'quiz', name: '經文測驗', desc: '每輪 10 題選擇題：從圖鑑與章節內容出題，附解說與經文出處，記錄最高分。' },
 ]
 
 export const MODE_NAME: Record<ModeId, string> = {

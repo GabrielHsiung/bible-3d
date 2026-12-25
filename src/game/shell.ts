@@ -12,7 +12,7 @@ import { SCENES, type ModeId, type SceneId } from './scenes'
 import { loadingContent, type Quote } from './loading'
 import { STORY_CHAPTERS } from '../story/registry'
 
-export type Screen = 'boot' | 'title' | 'menu' | 'chapters' | 'modes' | 'codex' | 'settings' | 'credits' | 'loading' | 'game'
+export type Screen = 'boot' | 'title' | 'menu' | 'chapters' | 'modes' | 'codex' | 'quiz' | 'settings' | 'credits' | 'loading' | 'game'
 export type PausePage = 'main' | 'settings'
 
 export interface Loading {
@@ -135,7 +135,7 @@ export const useShell = create<ShellState>((set, get) => ({
 
   resetProgress: () => {
     clearSave()
-    const save: SaveData = { ...get().save, visited: [], completed: [], last: null, story: {} }
+    const save: SaveData = { ...get().save, visited: [], completed: [], last: null, story: {}, quiz: { best: 0, plays: 0 } }
     set({ save })
     writeSave(save)
   },

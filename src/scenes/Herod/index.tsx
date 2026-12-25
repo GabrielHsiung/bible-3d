@@ -12,6 +12,7 @@ import { QUALITY_LOCKED, input, useStore, type Quality } from '../../store'
 import { Effects } from '../../components/Render'
 import { AudioDriver, QualityManager } from '../../experience/Runtime'
 import { useShell } from '../../game/shell'
+import { useCodexNear } from '../../game/codex'
 import type { SceneProps } from '../../game/scenes'
 import { AltarFire, Architecture, Dust, HerodLights, Sanctuary, useBuilt } from './World'
 import { Market, People, Treasury } from './life'
@@ -89,6 +90,7 @@ function World({ background, chapter }: { background: boolean; chapter?: number 
 }
 
 export default function HerodScene({ mode, chapter, paused, background, onReady }: SceneProps) {
+  useCodexNear(useH, (s) => s.near, 'her') // K-2 圖鑑：靠近重點就收錄
   const quality = useStore((s) => s.quality)
   const autoQ = useShell((s) => s.save.settings.quality === 'auto') && !QUALITY_LOCKED
   const drag = useRef<{ id: number; x: number; y: number } | null>(null)
