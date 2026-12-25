@@ -27,7 +27,7 @@ export interface SceneProps {
   onReady?: () => void
 }
 
-export type SceneId = 'tabernacle' | 'jerusalem' | 'herod' | 'solomon' | 'galilee'
+export type SceneId = 'tabernacle' | 'jerusalem' | 'herod' | 'solomon' | 'galilee' | 'passion'
 
 export interface SceneDef {
   id: SceneId
@@ -54,6 +54,8 @@ const solomonMod = import.meta.glob<{ default: ComponentType<SceneProps> }>('../
 const solomonLoader = Object.values(solomonMod)[0]
 const galileeMod = import.meta.glob<{ default: ComponentType<SceneProps> }>('../scenes/Galilee/index.tsx')
 const galileeLoader = Object.values(galileeMod)[0]
+const passionMod = import.meta.glob<{ default: ComponentType<SceneProps> }>('../scenes/Passion/index.tsx')
+const passionLoader = Object.values(passionMod)[0]
 
 export const SCENES: Record<SceneId, SceneDef> = {
   tabernacle: {
@@ -106,6 +108,16 @@ export const SCENES: Record<SceneId, SceneDef> = {
     building: !galileeLoader,
     signalsReady: true,
   },
+  passion: {
+    id: 'passion',
+    name: '最後的一週',
+    sub: '逾越節的夜到七日的第一日清早・上房、客西馬尼、各各他・可 14–16、約 13–20',
+    Component: lazy(passionLoader ?? (() => Promise.resolve({ default: BuildingScene }))),
+    spawn: [0, 0],
+    music: 'camp',
+    building: !passionLoader,
+    signalsReady: true,
+  },
 }
 
 // 網址 ?scene=herod：開機後直接進入希律聖殿（給截圖與預覽用）
@@ -121,4 +133,9 @@ if (typeof location !== 'undefined' && new URLSearchParams(location.search).get(
 // 網址 ?scene=galilee：開機後直接進入加利利
 if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('scene') === 'galilee' && !SCENES.galilee.building) {
   setTimeout(() => void import('./shell').then((m) => m.useShell.getState().enter('galilee', 'explore')), 0)
+}
+
+// 網址 ?scene=passion：開機後直接進入最後一週路線
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('scene') === 'passion' && !SCENES.passion.building) {
+  setTimeout(() => void import('./shell').then((m) => m.useShell.getState().enter('passion', 'explore')), 0)
 }

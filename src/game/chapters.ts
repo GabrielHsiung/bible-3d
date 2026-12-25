@@ -38,7 +38,7 @@ export const CHAPTERS: Chapter[] = [
   { n: 8, act: 3, title: '歸回與重建', place: '所羅巴伯聖殿、尼希米的城牆', refs: '拉 3–6；尼 2–6', summary: '修城牆，老人為舊殿哭泣', playable: false },
   { n: 9, act: 3, title: '十二歲的孩子', place: '希律聖殿與朝聖人潮', refs: '路 2:41–52', summary: '跟著朝聖隊伍上城，在殿裡找到耶穌', playable: true, scene: 'herod' },
   { n: 10, act: 3, title: '加利利的春天', place: '拿撒勒、迦百農、加利利海', refs: '路 4；可 1–4', summary: '迦百農的會堂與彼得的家（拆了房頂縋下癱子）、湖邊撒網的漁夫與一世紀的漁船、稅關上的利未，再上拿撒勒的會堂', playable: true, scene: 'galilee' },
-  { n: 11, act: 3, title: '最後的一週', place: '耶路撒冷城內', refs: '太 21–27；約 13–19', summary: '潔淨聖殿、寡婦的小錢、所羅門廊、聖殿的石頭（上房、客西馬尼、各各他建置中）', playable: true, scene: 'herod' },
+  { n: 11, act: 3, title: '最後的一週', place: '耶路撒冷城內', refs: '太 21–27；約 13–19', summary: '上房的逾越節筵席與洗腳、大祭司院子的炭火、古台階路下到汲淪溪、客西馬尼的禱告與火把、城外的各各他、清晨的空墳墓（潔淨聖殿、寡婦的小錢等聖殿段落在「自由探索・希律聖殿」）', playable: true, scene: 'passion' },
   { n: 12, act: 3, title: '沒有一塊石頭', place: '主後 70 年', refs: '太 24:1–2', summary: '聖殿被毀，結尾接到時空綜觀的今日', playable: false },
 ]
 
