@@ -27,7 +27,7 @@ export interface SceneProps {
   onReady?: () => void
 }
 
-export type SceneId = 'tabernacle' | 'jerusalem' | 'herod' | 'solomon' | 'galilee' | 'passion'
+export type SceneId = 'tabernacle' | 'jerusalem' | 'herod' | 'solomon' | 'galilee' | 'passion' | 'pillar'
 
 export interface SceneDef {
   id: SceneId
@@ -56,6 +56,8 @@ const galileeMod = import.meta.glob<{ default: ComponentType<SceneProps> }>('../
 const galileeLoader = Object.values(galileeMod)[0]
 const passionMod = import.meta.glob<{ default: ComponentType<SceneProps> }>('../scenes/Passion/index.tsx')
 const passionLoader = Object.values(passionMod)[0]
+const pillarMod = import.meta.glob<{ default: ComponentType<SceneProps> }>('../scenes/Pillar/index.tsx')
+const pillarLoader = Object.values(pillarMod)[0]
 
 export const SCENES: Record<SceneId, SceneDef> = {
   tabernacle: {
@@ -118,6 +120,16 @@ export const SCENES: Record<SceneId, SceneDef> = {
     building: !passionLoader,
     signalsReady: true,
   },
+  pillar: {
+    id: 'pillar',
+    name: '雲柱火柱',
+    sub: '西奈的曠野・雲彩遮蓋帳幕，夜間形狀如火・民 9:15–23',
+    Component: lazy(pillarLoader ?? (() => Promise.resolve({ default: BuildingScene }))),
+    spawn: [0, 0],
+    music: 'camp',
+    building: !pillarLoader,
+    signalsReady: true,
+  },
 }
 
 // 網址 ?scene=herod：開機後直接進入希律聖殿（給截圖與預覽用）
@@ -138,4 +150,9 @@ if (typeof location !== 'undefined' && new URLSearchParams(location.search).get(
 // 網址 ?scene=passion：開機後直接進入最後一週路線
 if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('scene') === 'passion' && !SCENES.passion.building) {
   setTimeout(() => void import('./shell').then((m) => m.useShell.getState().enter('passion', 'explore')), 0)
+}
+
+// 網址 ?scene=pillar：開機後直接進入雲柱火柱（民 9）
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('scene') === 'pillar' && !SCENES.pillar.building) {
+  setTimeout(() => void import('./shell').then((m) => m.useShell.getState().enter('pillar', 'explore')), 0)
 }

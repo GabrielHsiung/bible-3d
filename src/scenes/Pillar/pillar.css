@@ -1,0 +1,40 @@
+/* 雲柱火柱（民 9）的 HUD：時刻列、拔營按鈕、經文目錄（卡片沿用 src/index.css 的 card／badge） */
+.pl-bar {
+  position: fixed; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 999px;
+  background: var(--glass); border: 1px solid rgba(255, 240, 210, 0.16);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); z-index: 3; animation: fadein 1s ease both;
+  max-width: calc(100vw - 150px);
+}
+.pl-clock { font-family: var(--serif); color: var(--ink); min-width: 92px; text-align: center; font-size: 15px; letter-spacing: .08em; line-height: 1.1; }
+.pl-clock small { display: block; font-family: system-ui, sans-serif; font-size: 10px; color: var(--gold); letter-spacing: .15em; }
+.pl-b {
+  border: 1px solid rgba(255, 240, 210, 0.16); background: rgba(255, 240, 210, 0.06); color: var(--ink);
+  border-radius: 999px; padding: 6px 11px; font-size: 13px; white-space: nowrap; line-height: 1;
+}
+.pl-b.on { background: var(--gold); color: #1d140b; border-color: var(--gold); }
+.pl-b:active { transform: scale(.95); }
+.pl-sep { width: 1px; align-self: stretch; background: rgba(255, 240, 210, 0.16); margin: 2px 2px; }
+.pl-go {
+  position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom));
+  border: 1px solid var(--gold); background: rgba(40, 26, 10, 0.55); color: var(--gold);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  border-radius: 12px; padding: 10px 14px; font-family: var(--serif); font-size: 15px; letter-spacing: .12em; z-index: 3;
+}
+.pl-go small { display: block; font-family: system-ui, sans-serif; font-size: 10px; letter-spacing: .08em; color: var(--ink-dim); margin-top: 3px; }
+.pl-phase {
+  position: fixed; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 54px); transform: translateX(-50%);
+  font-family: var(--serif); color: var(--ink); font-size: 15px; letter-spacing: .3em; text-shadow: 0 2px 10px rgba(0,0,0,.6);
+  pointer-events: none; animation: fadein .8s ease both;
+}
+.pl-loading { color: var(--ink-dim); font-size: 13px; }
+.pl-tribe { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; border: 1px solid rgba(255,255,255,.4); }
+@media (pointer: coarse), (max-width: 640px) {
+  .pl-bar { gap: 4px; padding: 5px 6px; left: max(10px, env(safe-area-inset-left)); right: 66px; transform: none; max-width: none; flex-wrap: wrap; justify-content: center; border-radius: 16px; top: max(10px, env(safe-area-inset-top)); }
+  .pl-b { padding: 6px 8px; font-size: 12px; }
+  .pl-clock { min-width: 64px; font-size: 13px; }
+  .pl-sep { display: none; }
+  .card.gl-card { top: calc(max(10px, env(safe-area-inset-top)) + 96px); max-height: 34vh; }
+  .pl-phase { top: auto; bottom: 210px; font-size: 13px; }
+  .pl-go { bottom: max(150px, env(safe-area-inset-bottom)); }
+}
