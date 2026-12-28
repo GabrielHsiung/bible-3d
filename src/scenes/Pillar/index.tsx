@@ -77,6 +77,7 @@ function InfoHook() {
       st.setJourney(stage)
     }
     w.__pillarSkip = () => skipJourney()
+    w.__pillarState = () => ({ ...usePillar.getState(), clock: { ...clock } })
     w.__pillarTotal = () => {
       let tris = 0
       let meshes = 0
