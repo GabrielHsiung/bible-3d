@@ -67,6 +67,9 @@ const UNDYED = ['#d2c5a8', '#c7b896', '#bcaa88', '#b09d7e', '#a38f72', '#8d7a60'
 const DYED = ['#3d5274', '#7a3b33', '#8f6a3a', '#5a4a6a']
 export const hex = (s: string) => parseInt(s.slice(1), 16)
 
+/** 出生點旁的營火（猶大營前排；公尺）：這一小塊不放帳棚 */
+export const HERO_FIRE: [number, number] = [124, 20]
+
 /** 院子（100×50 肘）的一半，公尺 */
 export const court = (C: number) => ({ hx: 50 * C, hz: 25 * C })
 
@@ -110,6 +113,7 @@ export function campLayout(C: number, q: Quality): Layout {
         if (jl > l1 - 1) continue
         const x = v.o[0] * jo + v.l[0] * jl
         const z = v.o[1] * jo + v.l[1] * jl
+        if (Math.hypot(x - HERO_FIRE[0] - 3, z - HERO_FIRE[1]) < 8.5) continue
         push(x, z, -v.o[0], -v.o[1], gi, t.order, 2.3 + rnd() * 1.4)
         n++
         if (n % 13 === 5) out.pennants.push({ x: x + v.l[0] * 2.6, z: z + v.l[1] * 2.6, r: Math.atan2(v.l[0], v.l[1]), color: t.color })

@@ -17,7 +17,8 @@ import { Player } from '../../components/Player'
 import { AudioDriver, QualityManager } from '../../experience/Runtime'
 import { useShell } from '../../game/shell'
 import type { SceneProps } from '../../game/scenes'
-import { Camp, HERO_FIRE } from './camp'
+import { Camp } from './camp'
+import { HERO_FIRE } from './layout'
 import { Effects } from './fx'
 import { PillarHUD } from './HUD'
 import { Halo, PillarCloud, ShadowPatcher } from './pillar'
@@ -29,7 +30,7 @@ import { stopRoar } from './audio'
 const NO_FX = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nofx')
 const DPR: Record<Quality, number> = { high: 1.75, medium: 1.25, low: 1 }
 /** 出生點（公尺）：猶大營前排的營火旁，面向西邊的會幕 */
-const SPAWN: [number, number] = [HERO_FIRE[0] - 4.5, HERO_FIRE[1] - 3]
+const SPAWN: [number, number] = [HERO_FIRE[0] + 4.2, HERO_FIRE[1] + 1.2]
 
 function ReadySignal({ onReady }: { onReady?: () => void }) {
   const n = useRef(0)
@@ -62,7 +63,7 @@ function InfoHook() {
       if (st.journey === 'camped') startJourney()
       const i = ORDER.indexOf(stage)
       if (i < 0) return
-      clock.lift = i >= 0 ? 75 : 0
+      clock.lift = 45
       clock.cover = 0
       if (i >= 2) {
         clock.fold = 1
@@ -118,7 +119,7 @@ export default function PillarScene({ paused, background, onReady }: SceneProps)
     st.setZone('camp')
     st.teleportTo(SPAWN[0] / C, SPAWN[1] / C)
     input.yaw = Math.PI / 2 - 0.12
-    input.pitch = 0.05
+    input.pitch = -0.12
     return 0
   })
   useEffect(() => () => stopRoar(), [])

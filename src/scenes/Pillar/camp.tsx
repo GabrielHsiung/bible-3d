@@ -11,7 +11,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { goatMaps } from '../../pbr'
 import { useStore } from '../../store'
 import { Person, STYLES, type Action } from '../../components/Person'
-import { campLayout, court, type Layout } from './layout'
+import { HERO_FIRE, campLayout, court, type Layout } from './layout'
 import { MARCH_D, clock, usePillar } from './state'
 import { PILLAR } from './pillar'
 
@@ -385,8 +385,6 @@ function Crowd({ L }: { L: Layout }) {
 }
 
 /* ---------------- 近處的人物（程序蒙皮人物） ---------------- */
-/** 出生點旁的營火（猶大營前排） */
-export const HERO_FIRE: [number, number] = [119, 18]
 const HEROES: { at: [number, number]; style: keyof typeof STYLES; seed: number; day: Action; night: Action }[] = [
   { at: [-1.6, -0.6], style: 'israelite1', seed: 811, day: 'talk', night: 'pray' },
   { at: [-1.2, 1.2], style: 'woman', seed: 813, day: 'idle', night: 'pray' },

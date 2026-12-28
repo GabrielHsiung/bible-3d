@@ -364,7 +364,7 @@ void main(){
 #endif
         float up = clamp(0.5 + (lo - 0.5) * 0.8 + (hi - 0.5) * 0.4 + (1.0 - d) * 0.25, 0.0, 1.0);
         vec3 amb = mix(uGndCol, uSkyCol, up) * (0.36 + 0.3 * (1.0 - d));
-#ifdef DETAIL
+#ifdef AMBOCC
         float ca2;
         amb *= 1.0 - 0.55 * dens(p + vec3(0.0, 20.0, 0.0), ca2);
 #endif
@@ -399,7 +399,7 @@ void main(){
   gl_FragColor = vec4(col, alpha);
 }`
 
-const STEPS: Record<Quality, number> = { high: 72, medium: 48, low: 24 }
+const STEPS: Record<Quality, number> = { high: 72, medium: 48, low: 26 }
 const LSTEPS: Record<Quality, number> = { high: 4, medium: 2, low: 0 }
 
 export const pillarUniforms = {
@@ -440,7 +440,7 @@ export function PillarCloud({ C }: { C: number }) {
       vertexShader: vert,
       fragmentShader: frag,
       uniforms: pillarUniforms,
-      defines: { STEPS: STEPS[quality], LSTEPS: LSTEPS[quality], ...(quality !== 'low' ? { DETAIL: 1 } : {}) },
+      defines: { STEPS: STEPS[quality], LSTEPS: LSTEPS[quality], DETAIL: 1, ...(quality !== 'low' ? { AMBOCC: 1 } : {}) },
       transparent: true,
       depthWrite: false,
       premultipliedAlpha: true,

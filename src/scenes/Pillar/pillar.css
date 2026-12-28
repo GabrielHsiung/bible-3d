@@ -30,10 +30,11 @@
 .pl-loading { color: var(--ink-dim); font-size: 13px; }
 .pl-tribe { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; border: 1px solid rgba(255,255,255,.4); }
 @media (pointer: coarse), (max-width: 640px) {
-  .pl-bar { gap: 4px; padding: 4px 6px; max-width: calc(100vw - 24px); flex-wrap: wrap; justify-content: center; border-radius: 16px; top: calc(max(10px, env(safe-area-inset-top)) + 40px); }
+  .pl-bar { gap: 4px; padding: 5px 6px; left: max(10px, env(safe-area-inset-left)); right: 66px; transform: none; max-width: none; flex-wrap: wrap; justify-content: center; border-radius: 16px; top: max(10px, env(safe-area-inset-top)); }
   .pl-b { padding: 6px 8px; font-size: 12px; }
-  .pl-clock { min-width: 70px; font-size: 13px; }
-  .pl-phase { top: calc(max(10px, env(safe-area-inset-top)) + 128px); font-size: 13px; }
+  .pl-clock { min-width: 64px; font-size: 13px; }
+  .pl-sep { display: none; }
+  .card.gl-card { top: calc(max(10px, env(safe-area-inset-top)) + 96px); max-height: 34vh; }
+  .pl-phase { top: auto; bottom: 210px; font-size: 13px; }
   .pl-go { bottom: max(150px, env(safe-area-inset-bottom)); }
-  .card { max-height: 34vh; bottom: 150px; }
 }

@@ -167,7 +167,7 @@ export function JourneyDriver() {
     const ease = (a: number, b: number) => ss(a, b, t)
     switch (j) {
       case 'lift':
-        clock.lift = 75 * ease(0.5, J_LEN.lift)
+        clock.lift = 45 * ease(0.5, J_LEN.lift)
         clock.cover = 1 - ease(0.2, J_LEN.lift * 0.8)
         break
       case 'strike':
@@ -182,7 +182,7 @@ export function JourneyDriver() {
         clock.cloudX = MARCH_D * ease(0, 30)
         break
       case 'stop':
-        clock.lift = 75 * (1 - ease(0, J_LEN.stop))
+        clock.lift = 45 * (1 - ease(0, J_LEN.stop))
         clock.cover = ease(1, J_LEN.stop)
         break
       case 'pitch':
@@ -228,8 +228,8 @@ function journeyShot(j: Journey, t: number) {
       wantLook.set(40, 12 + (1 - t / J_LEN.strike) * 60, 0)
       break
     case 'march':
-      wantPos.set(cx + 70 * far, 46, 175 * far)
-      wantLook.set(cx - 60, 26, -10)
+      wantPos.set(cx + 110 * far, 18, 210 * far)
+      wantLook.set(cx - 40, 72 + clock.lift * 0.4, 0)
       break
     case 'stop':
       wantPos.set(cx + 90 * far, 40, 170 * far)
