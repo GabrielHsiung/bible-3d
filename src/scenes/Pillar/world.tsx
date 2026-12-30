@@ -10,9 +10,11 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { sandMaps } from '../../pbr'
-import { input } from '../../store'
+import { input, useStore } from '../../store'
+import { CUBITS } from '../../data/tabernacle'
 import { Tabernacle } from '../../components/Tabernacle'
-import { J_LEN, MARCH_D, clock, shotCam, ss, usePillar, type Journey } from './state'
+import { J_LEN, MARCH_D, MARCH_END, clock, marchRate, shotCam, ss, usePillar, type Journey } from './state'
+import { HERO_FIRE } from './layout'
 import { PILLAR } from './pillar'
 import { trumpetAlarm, trumpetCall, updateRoar } from './audio'
 
@@ -146,6 +148,15 @@ function finishPitch() {
   clock.jt = 0
 }
 
+/** 傳送玩家之後，Player 會把鏡頭轉回面向西邊；這幾幀把鏡頭方向設回來 */
+const keepYaw = { v: 0, n: 0 }
+function teleportPlayer(x: number, z: number, yaw: number) {
+  const C = CUBITS[useStore.getState().cubit].meters
+  useStore.getState().teleportTo(x / C, z / C)
+  keepYaw.v = yaw
+  keepYaw.n = 8
+}
+
 export function JourneyDriver() {
   const nightSeen = useRef(false)
   const lastH = useRef(clock.h)
@@ -160,6 +171,10 @@ export function JourneyDriver() {
       startJourney()
     }
     lastH.current = clock.h
+    if (keepYaw.n > 0) {
+      keepYaw.n--
+      input.yaw = keepYaw.v
+    }
     updateRoar(clock.fire, Math.hypot(camera.position.x - PILLAR.x - clock.cloudX, camera.position.z - PILLAR.z))
     if (j === 'camped') return
     clock.jt += dt
@@ -177,9 +192,16 @@ export function JourneyDriver() {
         clock.tabFold = ease(2, 10)
         break
       case 'march':
-        clock.march = t
+        if (t - dt <= 1e-9 && st.follow) {
+          // 跟著隊伍走：玩家如果離猶大營太遠，就把他放回營火旁（隊伍裡），面向東邊
+          const p = input.player
+          if (Math.hypot(p.x - HERO_FIRE[0], p.z - HERO_FIRE[1]) > 30) teleportPlayer(HERO_FIRE[0] + 2.5, HERO_FIRE[1] - 1.5, -Math.PI / 2)
+          else keepYaw.v = -Math.PI / 2
+          keepYaw.n = Math.max(keepYaw.n, 2)
+        }
+        clock.march += dt * marchRate(st.follow, st.fast)
         // 雲在前頭領路：比百姓先到
-        clock.cloudX = MARCH_D * ease(0, 30)
+        clock.cloudX = MARCH_D * ss(0, 24, clock.march)
         break
       case 'stop':
         clock.lift = 45 * (1 - ease(0, J_LEN.stop))
@@ -194,12 +216,14 @@ export function JourneyDriver() {
           camera.position.x -= MARCH_D
           cine.look.x -= MARCH_D
           cine.pos.x -= MARCH_D
+          // 跟著隊伍走：玩家也一起挪回來（畫面不變）
+          if (st.follow) teleportPlayer(input.player.x - MARCH_D, input.player.z, input.yaw)
         }
         clock.fold = 1 - ease(0.5, 7.5)
         clock.tabFold = 1 - ease(1.5, 8.5)
         break
     }
-    if (t >= LEN[j]) {
+    if (j === 'march' ? clock.march >= MARCH_END : t >= LEN[j]) {
       clock.jt = 0
       const n = NEXT[j]
       if (n === 'camped') finishPitch()
@@ -256,8 +280,10 @@ export function CineCam() {
       camera.lookAt(...s.look)
       return
     }
-    const j = usePillar.getState().journey
-    if (j === 'camped') {
+    const pst = usePillar.getState()
+    const j = pst.journey
+    // 跟著隊伍走：行進到再安營都交給玩家自己的第三人稱鏡頭
+    if (j === 'camped' || (pst.follow && (j === 'march' || j === 'stop' || j === 'pitch'))) {
       cine.on = false
       return
     }

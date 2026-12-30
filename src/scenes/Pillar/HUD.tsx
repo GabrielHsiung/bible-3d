@@ -7,7 +7,7 @@ import { input, useStore } from '../../store'
 import { getVerses, type Verse } from '../../data/bible'
 import { CUBITS } from '../../data/tabernacle'
 import { CARDS, CONFIDENCE_LABEL, TRIBES, LEVITES, cardById, type Card } from './data'
-import { JOURNEY_NAME, clock, timeName, usePillar } from './state'
+import { JOURNEY_NAME, MARCH_V, WALK_PACE, clock, marchRate, timeName, usePillar } from './state'
 import { blockAt, campLayout } from './layout'
 import { skipJourney, startJourney } from './world'
 import '../Galilee/galilee.css'
@@ -260,6 +260,7 @@ export function PillarHUD() {
   const hour = usePillar((s) => s.hourShown)
   const journey = usePillar((s) => s.journey)
   const legs = usePillar((s) => s.legs)
+  const follow = usePillar((s) => s.follow)
   const [index, setIndex] = useState(false)
   const [hint, setHint] = useState(true)
   useEffect(() => {
@@ -295,7 +296,26 @@ export function PillarHUD() {
           </button>
         ))}
       </div>
-      {!camped && <div className="pl-phase">{JOURNEY_NAME[journey]}</div>}
+      {!camped && (
+        <div className="pl-phase">
+          {JOURNEY_NAME[journey]}
+          {journey === 'march' && (
+            <small>
+              {follow ? '跟著猶大營走・實際步速' : `時間壓縮 ×${Math.round((MARCH_V * marchRate(false, 1)) / WALK_PACE)}`}
+              {follow && fast > 1 && playing ? '・加倍（要跑才跟得上）' : ''}
+            </small>
+          )}
+        </div>
+      )}
+      <button
+        className={`ui pl-follow${follow ? ' on' : ''}`}
+        aria-pressed={follow}
+        onClick={() => usePillar.getState().setFollow(!follow)}
+      >
+        {follow ? '跟著隊伍走' : '自動運鏡'}
+        <small>起行時・V 鍵切換</small>
+      </button>
+      {follow && journey === 'march' && <div className="hint gl-hint pl-fhint">{isTouch ? '推搖桿往前，跟著猶大營往東走' : '按住 W 往前走，跟著猶大營往東走；Shift 跑步'}</div>}
       <button className="ui pl-go" onClick={() => (camped ? startJourney() : skipJourney())}>
         {camped ? '雲彩收上去' : '跳過'}
         <small>{camped ? '起行（民 9:17）・G 鍵' : '直接再安營'}</small>
@@ -308,7 +328,7 @@ export function PillarHUD() {
       </div>
       {index && <Index onClose={() => setIndex(false)} />}
       <Cards />
-      {isTouch && camped && <Joystick />}
+      {isTouch && (camped || (follow && journey !== 'lift' && journey !== 'strike')) && <Joystick />}
       {hint && camped && (
         <div className="hint gl-hint">
           {isTouch ? '左下搖桿移動、拖曳畫面轉視角。' : 'WASD 移動、Shift 跑、拖曳滑鼠轉視角；空白鍵暫停時間、F 快轉、G 雲彩收上去。'}

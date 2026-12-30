@@ -17,10 +17,26 @@ export const JOURNEY_NAME: Record<Journey, string> = {
   pitch: '就在那裏安營',
 }
 
-/** 拔營各段的長度（秒，真實時間） */
+/** 拔營各段的長度（秒，真實時間；march 段以「行進時鐘」clock.march 走到 MARCH_END 為止） */
 export const J_LEN = { lift: 7, strike: 11, march: 46, stop: 6, pitch: 9 }
 /** 一次走多遠（公尺，往東；經文沒有寫距離，這是壓縮過的；取沙地貼圖週期 3.5 m 的整數倍） */
 export const MARCH_D = 231
+/** 每個人從出發到停下的行進時鐘長度；梯形速度曲線（前後 8% 加減速，中間等速） */
+export const MARCH_W = 30
+/** 行進時鐘走到這裡，最後一隊也到了 */
+export const MARCH_END = 5 * 3.1 + 2.6 + MARCH_W + 1.5
+/** 正常步速（公尺／秒） */
+export const WALK_PACE = 1.35
+/** 行進中等速段的速度（公尺／行進時鐘秒） */
+export const MARCH_V = MARCH_D / MARCH_W / (1 - 0.08)
+/**
+ * 行進時鐘每真實秒走多少：
+ * - 自動運鏡：時間壓縮（隊伍約 5 m/s，約為步速的 4 倍；腿的擺動頻率跟著實際速度，所以不會滑行）
+ * - 跟著隊伍走：實際步速（按 ×6／×20 時加倍，玩家要跑步才跟得上）
+ */
+export function marchRate(follow: boolean, fast: number) {
+  return follow ? (WALK_PACE / MARCH_V) * (fast > 1 ? 2 : 1) : 0.65
+}
 
 interface PState {
   /** 自動播放（時間流動） */
@@ -35,6 +51,9 @@ interface PState {
   legs: number
   /** 小時數（給 HUD 顯示；實際值在 clock.h） */
   hourShown: number
+  /** 起行時「跟著隊伍走」（第三人稱自己走）；否則自動運鏡 */
+  follow: boolean
+  setFollow: (f: boolean) => void
   setPlaying: (p: boolean) => void
   setFast: (f: number) => void
   setJourney: (j: Journey) => void
@@ -54,6 +73,8 @@ export const usePillar = create<PState>((set) => ({
   panel: false,
   legs: 0,
   hourShown: 16,
+  follow: q.has('follow'),
+  setFollow: (follow) => set({ follow }),
   setPlaying: (playing) => set({ playing }),
   setFast: (fast) => set({ fast }),
   setJourney: (journey) => set((s) => ({ journey, legs: journey === 'camped' && s.journey === 'pitch' ? s.legs + 1 : s.legs })),

@@ -4,7 +4,7 @@
  * 百姓按次序跟著雲柱起行，雲彩停住就再安營。
  *
  * 場景模組介面：default export 收 SceneProps（src/game/scenes.ts），自己渲染 Canvas、HUD 與經文卡片。
- * 網址：?scene=pillar 直接進入；?hour=21 固定時刻（暫停時間）；
+ * 網址：?scene=pillar 直接進入；?hour=21 固定時刻（暫停時間）；?follow 起行時預設「跟著隊伍走」；
  * 截圖：window.__pillarShot(pos, look)、__pillarHour(h)、__pillarJourney(stage, t)、__pillarTotal()。
  */
 import { Suspense, useEffect, useRef, useState } from 'react'
@@ -23,7 +23,7 @@ import { Effects } from './fx'
 import { PillarHUD } from './HUD'
 import { CloudPass, Halo, PillarCloud, ShadowPatcher } from './pillar'
 import { ClockDriver, Lights, Sky } from './sky'
-import { J_LEN, clock, resetClock, shotCam, usePillar, type Journey } from './state'
+import { MARCH_END, clock, resetClock, shotCam, usePillar, type Journey } from './state'
 import { CineCam, FoldingTabernacle, Ground, JourneyDriver, skipJourney, startJourney } from './world'
 import { stopRoar } from './audio'
 
@@ -70,7 +70,7 @@ function InfoHook() {
         clock.tabFold = 1
       }
       if (i >= 3) {
-        clock.march = J_LEN.march
+        clock.march = MARCH_END
         clock.cloudX = 231
       }
       clock.jt = t
@@ -133,6 +133,7 @@ export default function PillarScene({ paused, background, onReady }: SceneProps)
       const st = usePillar.getState()
       if (e.code === 'Space') st.setPlaying(!st.playing)
       if (e.code === 'KeyF') usePillar.setState({ fast: st.fast === 1 ? 6 : st.fast === 6 ? 20 : 1, playing: true })
+      if (e.code === 'KeyV') st.setFollow(!st.follow)
       if (e.code === 'KeyG') {
         if (st.journey === 'camped') startJourney()
         else skipJourney()
