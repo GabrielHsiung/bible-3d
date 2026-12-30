@@ -14,6 +14,10 @@ interface SState {
   ark: boolean
   /** 雲彩充滿殿（王上 8:10–11；代下 5:13–14）：故事過場用 */
   cloud: boolean
+  /** 獻殿的演出（代下 5:11–14）開始的時間（performance.now() 秒；0 = 沒有在演出） */
+  ded: number
+  startDed: () => void
+  endDed: () => void
   setArk: (b: boolean) => void
   setCloud: (b: boolean) => void
   setNear: (id: string | null) => void
@@ -35,6 +39,9 @@ export const useS = create<SState>((set) => ({
   seen: [],
   ark: true,
   cloud: false,
+  ded: 0,
+  startDed: () => set({ ded: performance.now() / 1000, cloud: false }),
+  endDed: () => set({ ded: 0 }),
   setArk: (ark) => set({ ark }),
   setCloud: (cloud) => set({ cloud }),
   setNear: (near) =>
@@ -44,5 +51,5 @@ export const useS = create<SState>((set) => ({
   setIndex: (index) => set({ index }),
   setArea: (area) => set((s) => (s.area === area ? s : { area })),
   go: (at, look) => set((s) => ({ teleport: { at, look, n: (s.teleport?.n ?? 0) + 1 }, index: false })),
-  reset: () => set({ near: null, panel: false, cutaway: false, index: false, area: '', teleport: null, seen: [], ark: true, cloud: false }),
+  reset: () => set({ near: null, panel: false, cutaway: false, index: false, area: '', teleport: null, seen: [], ark: true, cloud: false, ded: 0 }),
 }))

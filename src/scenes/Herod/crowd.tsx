@@ -13,7 +13,7 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { Person, type Action, type PersonStyle } from '../../components/Person'
+import { Person, STYLES, type Action, type PersonStyle } from '../../components/Person'
 import { useStore } from '../../store'
 import { AZ, DG, MOUNT, PRIEST_LINE, SOREG, STAIR_TOP_Z, TUNNEL_N, WC, Y1, Y2, cx, cz, eastX, southZ } from './data'
 import { surfaceY } from './terrain'
@@ -43,6 +43,46 @@ export const HEROD_STYLES: PersonStyle[] = [
   { kind: 'girl', robe: '#d2c5a8', sash: '#3d5274', head: '#c7b896' },
   { kind: 'man', robe: '#cabd9f', sash: '#3a3028', head: '#a38f72', mantle: '#4a4038', stripe: '#cabd9f', beard: true },
 ]
+
+/**
+ * 近處替身的角色：朝聖者（男、女、老人、孩子，拿杖的旅人）、商人（染色的外袍、腰帶、在談價錢）、
+ * 利未人（殿的守門者，拿杖）、祭司（細麻衣、裹頭巾，在外院教導或走過）。依個體所在的區域挑選：
+ * 市集附近多商人，矮欄與門前多利未人，其餘多是朝聖者。
+ */
+type Cat = 'pilgrim' | 'merchant' | 'levite' | 'priest'
+interface Cast {
+  style: PersonStyle
+  cat: Cat
+  /** 站著時的動作 */
+  acts: Action[]
+}
+const CAST: Cast[] = [
+  { style: HEROD_STYLES[0], cat: 'pilgrim', acts: ['idle', 'talk', 'pray'] },
+  { style: HEROD_STYLES[3], cat: 'pilgrim', acts: ['idle', 'talk'] },
+  { style: { kind: 'man', robe: '#d2c5a8', sash: '#4a3a2c', head: '#cfc2a4', mantle: '#71604c', stripe: '#d8ccb2', beard: true }, cat: 'pilgrim', acts: ['staff'] },
+  { style: { kind: 'man', robe: '#e2d8c2', sash: '#c49a4a', head: '#8b6b45', mantle: '#7a3b33', stripe: '#c49a4a', beard: true }, cat: 'merchant', acts: ['talk', 'receive', 'talk'] },
+  { style: STYLES.levite, cat: 'levite', acts: ['staff', 'idle'] },
+  { style: HEROD_STYLES[6], cat: 'pilgrim', acts: ['pray', 'idle'] },
+  { style: HEROD_STYLES[8], cat: 'pilgrim', acts: ['idle'] },
+  { style: { kind: 'woman', robe: '#3d5274', sash: '#c7b896', head: '#e4dccb' }, cat: 'pilgrim', acts: ['jar', 'idle'] },
+  { style: { kind: 'man', robe: '#bcaa88', sash: '#2c4a7a', head: '#ddd3bc', mantle: '#3d5274', stripe: '#e8e0cd', beard: true }, cat: 'merchant', acts: ['talk', 'reach'] },
+  { style: STYLES.priest, cat: 'priest', acts: ['teach', 'idle'] },
+  { style: HEROD_STYLES[11], cat: 'pilgrim', acts: ['talk', 'idle'] },
+  { style: { ...STYLES.levite, mantle: '#5d5248', stripe: '#e8e0cd' }, cat: 'levite', acts: ['idle', 'staff'] },
+  { style: HEROD_STYLES[9], cat: 'pilgrim', acts: ['idle', 'talk'] },
+  { style: HEROD_STYLES[10], cat: 'pilgrim', acts: ['idle'] },
+  { style: HEROD_STYLES[7], cat: 'pilgrim', acts: ['staff', 'idle'] },
+  { style: HEROD_STYLES[4], cat: 'pilgrim', acts: ['jar', 'talk'] },
+]
+
+/** 區域 → 想要的角色 */
+function regionCat(x: number, z: number): Cat {
+  // 市集（皇家柱廊前的兌換桌、鴿籠、羊圈）
+  if (z > 120 && z < 175 && x > 10 && x < 125) return 'merchant'
+  // 矮欄、赫爾的台階與門前（利未人看守）
+  if (x > cx(SOREG.w) - 12 && x < cx(SOREG.e) + 12 && Math.abs(z) < cz(SOREG.half) + 12) return 'levite'
+  return 'pilgrim'
+}
 
 /* ---------------- 遠景人形 ---------------- */
 function figureGeo(lod: 0 | 1 = 0) {
@@ -96,7 +136,33 @@ function figureGeo(lod: 0 | 1 = 0) {
     return stripe ? 0.55 : hem ? 0.72 : belt ? 0.62 : y > 1.5 ? 1.08 : 1
   })
   const skin = merge([head, ...handG], () => 1)
-  return { body, skin }
+  // 外袍（himation）：披在肩上、從背後包到一側，前面敞開；近的一層才有，顏色另外指定（與內袍不同）
+  let mantle: THREE.BufferGeometry | null = null
+  if (!far) {
+    const mp: [number, number][] = [
+      [0.285, 0.42],
+      [0.27, 0.7],
+      [0.245, 1.0],
+      [0.25, 1.28],
+      [0.2, 1.4],
+      [0.13, 1.47],
+    ]
+    const m = new THREE.LatheGeometry(mp.map(([x, y]) => new THREE.Vector2(x + 0.018, y)), 12, Math.PI * 0.62, Math.PI * 1.55).toNonIndexed()
+    m.scale(1, 1, 0.78)
+    // 下緣斜斜的（一側長一側短），並往外翻一點
+    const pa = m.attributes.position
+    for (let i = 0; i < pa.count; i++) {
+      const x = pa.getX(i)
+      const y = pa.getY(i)
+      if (y < 0.5) pa.setY(i, y + Math.max(0, x) * 0.5)
+    }
+    mantle = merge([m], (x, y) => {
+      // 外袍邊的條紋與流蘇的位置（民 15:38 的繸子；深色）
+      const edge = y < 0.47 + Math.max(0, x) * 0.5 + 0.05
+      return edge ? 0.62 : 1
+    })
+  }
+  return { body, skin, mantle }
 }
 
 /** 逐像素抖動淡出（alpha hash）：每個個體一個 aFade（0 看不見、1 完整） */
@@ -265,6 +331,7 @@ export function Crowd() {
         fade.setUsage(THREE.DynamicDrawUsage)
         fg.body.setAttribute('aFade', fade)
         fg.skin.setAttribute('aFade', fade)
+        fg.mantle?.setAttribute('aFade', fade)
         return { ...fg, fade }
       }),
     [lods, N],
@@ -273,19 +340,24 @@ export function Crowd() {
     const a = new Float32Array(N * 3)
     const b = new Float32Array(N * 3)
     const c = new THREE.Color()
+    const m = new Float32Array(N * 3)
     for (let i = 0; i < N; i++) {
       c.set(robeColor(i)).toArray(a, i * 3)
       c.set(SKIN[i % SKIN.length]).toArray(b, i * 3)
+      // 外袍：多是較深的未染羊毛、黑山羊毛；少數有條紋或染色；約四分之一的人沒穿外袍（縮成 0）
+      c.set(robeColor(i * 5 + 3)).multiplyScalar(0.78).toArray(m, i * 3)
     }
-    return { robe: a, skin: b }
+    return { robe: a, skin: b, mantle: m }
   }, [N])
   const refs = [useRef<THREE.InstancedMesh>(null), useRef<THREE.InstancedMesh>(null), useRef<THREE.InstancedMesh>(null), useRef<THREE.InstancedMesh>(null)]
+  const mantleRef = useRef<THREE.InstancedMesh>(null)
   const bodyMat = useMemo(() => fadeMaterial({ roughness: 0.95, vertexColors: true }), [])
   const headMat = useMemo(() => fadeMaterial({ roughness: 0.7, vertexColors: true }), [])
+  const mantleMat = useMemo(() => fadeMaterial({ roughness: 1, vertexColors: true, side: THREE.DoubleSide }), [])
   useEffect(() => {
     // 先建好 instanceColor
     const c = new THREE.Color(1, 1, 1)
-    for (const r of refs) if (r.current) for (let i = 0; i < N; i++) r.current.setColorAt(i, c)
+    for (const r of [...refs, mantleRef]) if (r.current) for (let i = 0; i < N; i++) r.current.setColorAt(i, c)
   }, [N]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 替身（近處的程序人物）
@@ -294,7 +366,9 @@ export function Crowd() {
       Array.from({ length: nProxy }, (_, i) => ({
         agent: -1,
         leaving: false,
-        style: HEROD_STYLES[i % HEROD_STYLES.length],
+        style: CAST[i % CAST.length].style,
+        cat: CAST[i % CAST.length].cat,
+        acts: CAST[i % CAST.length].acts,
         seed: 300 + i * 7,
         speed: { current: 0 } as MutableRefObject<number>,
         action: { current: 'idle' } as MutableRefObject<Action>,
@@ -310,6 +384,7 @@ export function Crowd() {
     const meshes = refs.map((r) => r.current)
     if (meshes.some((m) => !m || !m.instanceColor)) return
     const [B0, H0, B1, H1] = meshes as THREE.InstancedMesh[]
+    const M = mantleRef.current && mantleRef.current.instanceColor ? mantleRef.current : null
     const cam = state.camera.position
     const slot = [0, 0]
     const r = () => ((rnd.current = (rnd.current * 1664525 + 1013904223) >>> 0) / 4294967296)
@@ -333,11 +408,16 @@ export function Crowd() {
         }
         cand.sort((p, q) => p[0] - q[0])
         for (let k = 0; k < Math.min(free.length, cand.length); k++) {
-          const p = free[k]
           const i = cand[k][1]
+          const want = regionCat(agents[i].x, agents[i].z)
+          // 先找同區域角色的空替身，沒有就用任何一個
+          let fi = free.findIndex((p) => p.cat === want)
+          if (fi < 0) fi = 0
+          const p = free.splice(fi, 1)[0]
           p.agent = i
           p.leaving = false
           agents[i].proxy = proxies.indexOf(p)
+          agents[i].act = p.acts[(i * 7) % p.acts.length]
         }
       }
     }
@@ -425,6 +505,19 @@ export function Crowd() {
       ba[o + 14] = a.z
       ba[o + 15] = 1
       for (let j = 0; j < 16; j++) ha[o + j] = ba[o + j]
+      if (L === 0 && M) {
+        const ma = M.instanceMatrix.array as Float32Array
+        const mc = M.instanceColor!.array as Float32Array
+        // 約四分之一的人沒穿外袍：縮成 0
+        const has = (i * 2654435761) % 4 !== 0 ? 1 : 0
+        for (let j = 0; j < 16; j++) ma[o + j] = ba[o + j] * (j < 12 ? has : 1)
+        for (let j = 0; j < 3; j++) mc[si * 3 + j] = robeCol.mantle[i * 3 + j]
+      }
+    }
+    if (M) {
+      M.count = slot[0]
+      M.instanceMatrix.needsUpdate = true
+      M.instanceColor!.needsUpdate = true
     }
     B0.count = H0.count = slot[0]
     B1.count = H1.count = slot[1]
@@ -462,6 +555,7 @@ export function Crowd() {
     <>
       <instancedMesh ref={refs[0]} args={[layers[0].body, bodyMat, N]} castShadow receiveShadow frustumCulled={false} />
       <instancedMesh ref={refs[1]} args={[layers[0].skin, headMat, N]} frustumCulled={false} />
+      {layers[0].mantle && <instancedMesh ref={mantleRef} args={[layers[0].mantle, mantleMat, N]} castShadow receiveShadow frustumCulled={false} />}
       <instancedMesh ref={refs[2]} args={[layers[1].body, bodyMat, N]} receiveShadow frustumCulled={false} />
       <instancedMesh ref={refs[3]} args={[layers[1].skin, headMat, N]} frustumCulled={false} />
       {proxies.map((p, i) => (

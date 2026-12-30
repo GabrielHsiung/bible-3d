@@ -15,10 +15,11 @@ import { useShell } from '../../game/shell'
 import { useCodexNear } from '../../game/codex'
 import type { SceneProps } from '../../game/scenes'
 import { Architecture, Bronzes, Sanctuary, SolomonLights, resetMaterials, useBuilt } from './World'
-import { Crowd, People } from './life'
+import { Crowd, People, Sacrifices } from './life'
 import { SolomonPlayer } from './Player'
 import { SolomonHUD } from './HUD'
 import { useS } from './state'
+import { DedicationDriver } from './dedication'
 import { C } from './data'
 
 const NO_FX = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nofx')
@@ -74,6 +75,8 @@ function World({ background }: { background: boolean }) {
       <Bronzes />
       <Crowd />
       <People />
+      <Sacrifices />
+      <DedicationDriver />
       <SolomonPlayer background={background} />
     </>
   )
@@ -102,6 +105,7 @@ export default function SolomonScene({ mode, chapter, paused, background, onRead
       if (sh.paused || !sh.inGame) return
       input.keys.add(e.code)
       if (e.code === 'KeyC') useS.getState().toggleCutaway()
+      if (e.code === 'KeyG') useS.getState().startDed()
     }
     const up = (e: KeyboardEvent) => input.keys.delete(e.code)
     const blur = () => input.keys.clear()

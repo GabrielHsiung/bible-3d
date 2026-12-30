@@ -7,6 +7,7 @@ import type { ModeId } from '../../game/scenes'
 import verses from './verses.json'
 import { CONFIDENCE_LABEL, PLACES, POIS, type Poi } from './data'
 import { useS } from './state'
+import { DedicationSubs } from './dedication'
 import './solomon.css'
 
 const V = verses as Record<string, string>
@@ -225,6 +226,8 @@ export function SolomonHUD({ mode, chapter }: { mode: ModeId; chapter?: number }
   const index = useS((s) => s.index)
   const setIndex = useS((s) => s.setIndex)
   const area = useS((s) => s.area)
+  const ded = useS((s) => s.ded)
+  const startDed = useS((s) => s.startDed)
   const [hint, setHint] = useState(true)
   useEffect(() => {
     const t = setTimeout(() => setHint(false), 9000)
@@ -246,16 +249,21 @@ export function SolomonHUD({ mode, chapter }: { mode: ModeId; chapter?: number }
           <Svg d="M4 20V8l8-5 8 5v12M12 3v17M4 20h16" />
           <span className="tip">剖面：看聖所與至聖所</span>
         </button>
+        <button className={`ibtn${ded ? ' on' : ''}`} aria-label="獻殿" onClick={startDed}>
+          <Svg d="M3 14l11-6v12L3 14zM14 9c3 0 5 2 7 5-2 3-4 5-7 5M6 14v5" />
+          <span className="tip">獻殿：號、鈸、歌唱，雲彩充滿殿（代下 5:12–14；G 鍵）</span>
+        </button>
       </div>
+      <DedicationSubs />
       <Objective chapter={chapter} />
       <AreaBanner />
       {!cutaway && <PoiCard />}
       <Places />
       {isTouch && <Joystick />}
       {cutaway && <div className="hint sl-hint">剖面：殿的南牆、旁屋與屋頂拿掉了。右邊是聖所（十個金燈臺、十張桌子、香壇），幔子後面是全貼精金的至聖所：兩個高 10 肘的基路伯，翅膀從北牆伸到南牆，約櫃在翅膀底下。拖曳可繞著看，再按一次回到玩家。</div>}
-      {hint && !cutaway && (
+      {hint && !cutaway && !ded && (
         <div className="hint sl-hint">
-          {isTouch ? '左下搖桿移動、拖曳畫面轉視角。' : 'WASD 移動、Shift 跑、拖曳滑鼠轉視角、C 剖面。'}
+          {isTouch ? '左下搖桿移動、拖曳畫面轉視角。' : 'WASD 移動、Shift 跑、拖曳滑鼠轉視角、C 剖面、G 獻殿。'}
           從俄斐勒城區往北走，穿過王宮，登上台階進入殿的院子。
         </div>
       )}

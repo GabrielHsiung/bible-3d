@@ -17,6 +17,7 @@ import { buildArk } from '../../components/sacred/Ark'
 import { FireLight, Flames, Smoke } from '../../components/sacred/Flame'
 import { ALTAR, BASES_U, BASE_V, C, PILLAR, SEA, T, TY, cx, cz } from './data'
 import { buildAll, type Built, type MatKey, type Spot } from './build'
+import { GloryCloud } from './dedication'
 import { altarGeo, baseGeo, chainsGeo, cherubGeo, lampLite, oxGeo, oxSpots, pillarGeo, seaGeo, seaWater } from './objects'
 import { farTerrain, groundH, nearTerrain } from './terrain'
 import { ashlarMaps, carvedMaps, pavingMaps, plasterMaps } from './tex'
@@ -333,7 +334,6 @@ export function Sanctuary() {
   const { carvedCedar, carvedGold, floor } = useMaterials()
   const cutaway = useS((s) => s.cutaway)
   const ark = useS((s) => s.ark)
-  const cloud = useS((s) => s.cloud)
   const walls = useMemo(() => {
     const hekL = cx(40) - cx(1)
     const hekH = Y(T.H) - TY
@@ -418,6 +418,8 @@ export function Sanctuary() {
   })
   return (
     <group>
+      {/* 雲彩充滿殿（代下 5:13–14）：見 dedication.tsx；放在遠距隱藏的器具群組外面，院子裡也看得到湧出的雲 */}
+      <GloryCloud />
       {/* 地板：松木貼金 */}
       <mesh geometry={walls.fl} material={floor} position={[(cx(40) + cx(-20)) / 2, TY + 0.012, 0]} receiveShadow />
       {/* 聖所的牆：香柏木雕刻貼金 */}
@@ -472,7 +474,6 @@ export function Sanctuary() {
       </group>
       {/* 至聖所沒有窗（王上 8:12「住在幽暗之處」）：剖面時用一盞微光看得到金與基路伯 */}
       <pointLight position={[cx(-6), dH - 2, 0]} color="#ffd9a0" intensity={cutaway ? 60 : 8} distance={22} decay={1.6} />
-      {cloud && <Smoke count={160} spread={6} height={14} size={7} speed={0.05} swirl={0.3} opacity={0.35} position={[cx(15), TY, 0]} />}
     </group>
   )
 }

@@ -11,6 +11,9 @@ import { Person, STYLES, type Action, type PersonStyle } from '../../components/
 import { ALTAR, C, INNER, PALACE_Y, PLATFORM, SEA, TY, cx, cz } from './data'
 import { surfaceY } from './terrain'
 import { useStore } from '../../store'
+import { Herd, type HerdAnimal } from '../Herod/animals/Herd'
+import { dutyMats, silverTrumpet } from '../../components/people/duties'
+import { dedLive } from './dedication'
 
 /* ---------------- 遠景人群 ---------------- */
 function lathe(prof: [number, number][], seg: number) {
@@ -58,7 +61,47 @@ interface Agent {
   dir: 1 | -1
   lane: number
   white: boolean
+  /** 樂器：0 歌唱（沒有樂器）、1 銀號、2 鈸、3 瑟（大豎琴 nevel）、4 琴（kinnor） */
+  role?: 0 | 1 | 2 | 3 | 4
 }
+
+/* ---------------- 樂器（代下 5:12：鈸、瑟、琴、號） ---------------- */
+/** 鈸：一片，沿 +z 是正面（凹面朝外） */
+function cymbalGeo() {
+  return lathe([[0, 0.012], [0.03, 0.012], [0.04, 0.004], [0.11, -0.006], [0.125, -0.012], [0.12, -0.016], [0.035, -0.003], [0, 0]], 20).rotateX(Math.PI / 2)
+}
+/** 瑟（nevel）：較大的三角形豎琴，抱在左肩前（形狀照近東浮雕，屬推測） */
+function harpGeo() {
+  const b: THREE.BufferGeometry[] = []
+  const bar = (a: [number, number, number], c: [number, number, number], r: number) => {
+    const A = new THREE.Vector3(...a)
+    const C = new THREE.Vector3(...c)
+    const L = A.distanceTo(C)
+    const g = new THREE.CylinderGeometry(r, r, L, 6)
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), C.clone().sub(A).normalize()))
+    g.translate((A.x + C.x) / 2, (A.y + C.y) / 2, (A.z + C.z) / 2)
+    b.push(g)
+  }
+  // 音箱（斜立的長箱）、橫桿、前柱
+  bar([0, 0, 0], [0, 0.95, -0.12], 0.05)
+  bar([0, 0.95, -0.12], [0, 0.78, 0.42], 0.025)
+  bar([0, 0.02, 0.05], [0, 0.78, 0.42], 0.02)
+  for (let i = 1; i < 9; i++) {
+    const t = i / 9
+    bar([0, t * 0.92, -t * 0.11 + 0.02], [0, 0.02 + t * 0.76, 0.05 + t * 0.37], 0.004)
+  }
+  return mergeGeos(b)
+}
+/** 琴（kinnor）：不對稱的兩臂、橫木、音箱 */
+function lyreGeo() {
+  const b: THREE.BufferGeometry[] = [new THREE.BoxGeometry(0.06, 0.16, 0.3)]
+  b.push(new THREE.BoxGeometry(0.03, 0.42, 0.03).rotateX(0.12).translate(0, 0.27, -0.12))
+  b.push(new THREE.BoxGeometry(0.03, 0.36, 0.03).rotateX(-0.2).translate(0, 0.24, 0.12))
+  b.push(new THREE.BoxGeometry(0.03, 0.03, 0.34).rotateX(0.18).translate(0, 0.46, 0.0))
+  for (let i = 0; i < 6; i++) b.push(new THREE.BoxGeometry(0.004, 0.32, 0.004).translate(0, 0.27, -0.09 + i * 0.036))
+  return mergeGeos(b)
+}
+
 
 /** 上殿的路：俄斐勒街道 → 王宮南門 → 王宮的路 → 台階 → 內院南門前 */
 const ROUTE: [number, number][] = [
@@ -118,11 +161,15 @@ export function Crowd() {
       add({ x, z, yaw: -Math.PI / 2 + (r() - 0.5) * 0.9 })
     }
     // 壇的東邊：穿細麻衣的利未歌唱者與一百二十個吹號的祭司（代下 5:12）
-    for (let row = 0; row < 7; row++)
+    // 前六排的前一百二十個是吹號的祭司；後面四排是敲鈸、鼓瑟、彈琴、歌唱的利未人（樂器輪流）
+    let horns = 0
+    for (let row = 0; row < 11; row++)
       for (let k = 0; k < 22; k++) {
         const x = cx(ALTAR.u + 14) + row * 0.95
         const z = -11 + k * 1.05 + (row % 2) * 0.5
-        add({ x, z, yaw: -Math.PI / 2, white: true })
+        const role = horns < 120 ? 1 : ((([2, 3, 4, 0, 4, 0] as const)[(k + row) % 6]) as 0 | 2 | 3 | 4)
+        if (role === 1) horns++
+        add({ x, z, yaw: -Math.PI / 2, white: true, role })
       }
     // 祭司在壇的周圍
     for (let i = 0; i < 18; i++) {
@@ -156,6 +203,20 @@ export function Crowd() {
   }, [])
   const bRef = useRef<THREE.InstancedMesh>(null)
   const hRef = useRef<THREE.InstancedMesh>(null)
+  const inst = useMemo(() => {
+    const by = (r: number) => agents.map((a, i) => (a.role === r ? i : -1)).filter((i) => i >= 0)
+    return { horn: by(1), cym: by(2), harp: by(3), lyre: by(4) }
+  }, [agents])
+  const geos = useMemo(() => ({ horn: silverTrumpet(), cym: cymbalGeo(), harp: harpGeo(), lyre: lyreGeo() }), [])
+  const instMats = useMemo(() => {
+    const m = dutyMats()
+    return { silver: m.silver, bronze: new THREE.MeshStandardMaterial({ color: '#d7a25a', metalness: 1, roughness: 0.3 }), wood: new THREE.MeshStandardMaterial({ color: '#7a5634', roughness: 0.7 }) }
+  }, [])
+  const hornRef = useRef<THREE.InstancedMesh>(null)
+  const cymRef = useRef<THREE.InstancedMesh>(null)
+  const harpRef = useRef<THREE.InstancedMesh>(null)
+  const lyreRef = useRef<THREE.InstancedMesh>(null)
+  const tmp = useMemo(() => ({ A: new THREE.Matrix4(), L: new THREE.Matrix4(), R: new THREE.Matrix4(), E: new THREE.Euler(), Q: new THREE.Quaternion(), P: new THREE.Vector3(), S: new THREE.Vector3(1, 1, 1) }), [])
   const bodyMat = useMemo(() => new THREE.MeshStandardMaterial({ roughness: 0.95 }), [])
   const headMat = useMemo(() => new THREE.MeshStandardMaterial({ roughness: 0.7 }), [])
   useEffect(() => {
@@ -226,11 +287,54 @@ export function Crowd() {
     }
     B.instanceMatrix.needsUpdate = true
     H.instanceMatrix.needsUpdate = true
+    // 樂器跟著拿著它的人；獻殿時舉起銀號、鈸相擊、撥琴
+    const { A, L, E, Q, P, S: SC } = tmp
+    const local = (mesh: THREE.InstancedMesh | null, list: number[], pose: (i: number, k: number) => [number, number, number, number, number], per = 1) => {
+      if (!mesh) return
+      for (let j = 0; j < list.length; j++) {
+        const i = list[j]
+        A.fromArray(ba, i * 16)
+        for (let k = 0; k < per; k++) {
+          const [px, py, pz, rx, ry] = pose(i, k)
+          P.set(px, py, pz)
+          Q.setFromEuler(E.set(rx, ry, 0))
+          L.compose(P, Q, SC)
+          L.premultiply(A)
+          L.toArray(mesh.instanceMatrix.array as Float32Array, (j * per + k) * 16)
+        }
+      }
+      mesh.instanceMatrix.needsUpdate = true
+    }
+    const h = dedLive.horn
+    const pl = dedLive.play
+    // 銀號：平常斜斜地拿在身側（號口朝下），吹的時候舉到嘴邊、號口朝前上方
+    local(hornRef.current, inst.horn, (i) => {
+      const w = Math.min(1, h * (1.1 + ((i * 13) % 7) / 20))
+      return [0.16 * (1 - w), 1.05 + 0.48 * w, 0.08 + 0.04 * w, 1.15 * (1 - w) - 0.28 * w, 0]
+    })
+    // 鈸：兩片在胸前，演奏時一拍一拍地相擊
+    local(
+      cymRef.current,
+      inst.cym,
+      (i, k) => {
+        const beat = Math.max(0, Math.sin(t * 6.8 + i * 0.3))
+        const open = 0.05 + (pl > 0 ? 0.16 * Math.pow(1 - beat, 2) * pl : 0.12)
+        return [(k ? 1 : -1) * open, 1.25, 0.28, 0, (k ? -1 : 1) * Math.PI / 2]
+      },
+      2,
+    )
+    // 瑟：抱在左肩前；琴：斜抱在胸前，演奏時輕輕晃
+    local(harpRef.current, inst.harp, (i) => [-0.12, 0.62, 0.3, Math.sin(t * 3 + i) * 0.03 * pl, 0.05])
+    local(lyreRef.current, inst.lyre, (i) => [0.05, 1.05, 0.3, -0.35 + Math.sin(t * 5 + i) * 0.05 * pl, 0.2])
   })
   return (
     <>
       <instancedMesh ref={bRef} args={[body, bodyMat, agents.length]} castShadow={quality !== 'low'} receiveShadow frustumCulled={false} />
       <instancedMesh ref={hRef} args={[head, headMat, agents.length]} frustumCulled={false} />
+      <instancedMesh ref={hornRef} args={[geos.horn, instMats.silver, inst.horn.length]} frustumCulled={false} />
+      <instancedMesh ref={cymRef} args={[geos.cym, instMats.bronze, inst.cym.length * 2]} frustumCulled={false} />
+      <instancedMesh ref={harpRef} args={[geos.harp, instMats.wood, inst.harp.length]} frustumCulled={false} />
+      <instancedMesh ref={lyreRef} args={[geos.lyre, instMats.wood, inst.lyre.length]} frustumCulled={false} />
     </>
   )
 }
@@ -243,6 +347,8 @@ interface NpcDef {
   action: Action
   seed: number
   path?: [number, number][]
+  /** 手上的樂器（獻殿時演奏） */
+  held?: 'trumpet' | 'cymbal' | 'lyre'
 }
 const S = STYLES
 /** 所羅門王：紫色外袍、金色腰帶（服色屬推測） */
@@ -265,6 +371,13 @@ const NPCS: NpcDef[] = [
   { style: S.levite, at: [cx(ALTAR.u + 12.4), 0, -4], yaw: W, action: 'pray', seed: 9 },
   { style: S.levite, at: [cx(ALTAR.u + 12.4), 0, 0], yaw: W, action: 'pray', seed: 10 },
   { style: S.levite, at: [cx(ALTAR.u + 12.4), 0, 4], yaw: W, action: 'pray', seed: 11 },
+  // 近處的樂手：吹號的祭司、敲鈸與彈琴的利未人（代下 5:12；獻殿時才演奏）
+  { style: S.priest, at: [cx(ALTAR.u + 12.4), 0, -8], yaw: W, action: 'idle', seed: 21, held: 'trumpet' },
+  { style: S.priest, at: [cx(ALTAR.u + 12.4), 0, -6.4], yaw: W, action: 'idle', seed: 22, held: 'trumpet' },
+  { style: S.priest, at: [cx(ALTAR.u + 12.4), 0, 6.4], yaw: W, action: 'idle', seed: 23, held: 'trumpet' },
+  { style: S.priest, at: [cx(ALTAR.u + 12.4), 0, 8], yaw: W, action: 'idle', seed: 24, held: 'trumpet' },
+  { style: S.levite, at: [cx(ALTAR.u + 12.4), 0, -2], yaw: W, action: 'idle', seed: 25, held: 'cymbal' },
+  { style: S.levite, at: [cx(ALTAR.u + 12.4), 0, 2], yaw: W, action: 'idle', seed: 26, held: 'lyre' },
   // 內院南門的長老
   { style: S.elder, at: [24.5, 0, 32], yaw: 0.4, action: 'talk', seed: 12 },
   { style: S.elder, at: [33, 0, 31.4], yaw: -0.6, action: 'talk', seed: 13 },
@@ -324,10 +437,74 @@ function Npc({ d }: { d: NpcDef }) {
     speed.current = v
     action.current = 'walk'
   })
+  const horn = useRef<THREE.Group>(null)
+  const cym = useRef<THREE.Group>(null)
+  useFrame((state) => {
+    if (!d.held) return
+    const blowing = dedLive.horn > 0.5
+    if (d.held === 'trumpet') {
+      action.current = blowing ? 'trumpet' : 'idle'
+      if (horn.current) horn.current.visible = blowing
+    } else if (d.held === 'cymbal' && cym.current) {
+      action.current = dedLive.play > 0.3 ? 'offer' : 'idle'
+      const beat = Math.max(0, Math.sin(state.clock.elapsedTime * 6.8))
+      const open = dedLive.play > 0.3 ? 0.05 + 0.16 * Math.pow(1 - beat, 2) : 0.12
+      cym.current.children[0].position.x = -open
+      cym.current.children[1].position.x = open
+    }
+  })
+  const m = dutyMats()
   return (
     <group ref={g}>
       <Person style={d.style} speedRef={speed} actionRef={action as MutableRefObject<Action>} seed={d.seed} />
+      {d.held === 'trumpet' && (
+        <group ref={horn} position={[0, 1.53, 0.1]} rotation={[0.22, 0, 0]} visible={false}>
+          <mesh geometry={silverTrumpet()} material={m.silver} castShadow />
+        </group>
+      )}
+      {d.held === 'cymbal' && (
+        <group ref={cym} position={[0, 1.2, 0.36]}>
+          <mesh geometry={NEAR.cym} material={NEAR.bronze} />
+          <mesh geometry={NEAR.cym} material={NEAR.bronze} rotation={[0, Math.PI, 0]} />
+        </group>
+      )}
+      {d.held === 'lyre' && <mesh geometry={NEAR.lyre} material={NEAR.wood} position={[0.05, 0.95, 0.32]} rotation={[-0.35, 0, 0.2]} castShadow />}
     </group>
+  )
+}
+const NEAR = {
+  get cym() {
+    return (this._c ??= cymbalGeo().rotateY(Math.PI / 2))
+  },
+  get lyre() {
+    return (this._l ??= lyreGeo())
+  },
+  bronze: new THREE.MeshStandardMaterial({ color: '#d7a25a', metalness: 1, roughness: 0.3 }),
+  wood: new THREE.MeshStandardMaterial({ color: '#7a5634', roughness: 0.7 }),
+  _c: null as THREE.BufferGeometry | null,
+  _l: null as THREE.BufferGeometry | null,
+}
+
+/* ---------------- 祭牲（代下 5:6；7:5：獻牛二萬二千、羊十二萬） ---------------- */
+export function Sacrifices() {
+  const herds = useMemo(() => {
+    let sd = 909
+    const r = () => ((sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296)
+    const OX_T = ['#ffffff', '#d8c8b8', '#b89c80', '#f0e6dc', '#c9b59e', '#e8d8c4']
+    const SH_T = ['#ffffff', '#f4eee4', '#fffaf0', '#e8e0d2']
+    // 壇北邊的公牛（等著宰殺；牽牛的人另見近處人物）
+    const oxen: HerdAnimal[] = Array.from({ length: 16 }, (_, i) => ({ x: 36 + (i % 8) * 2 + r() * 0.6, z: -18.5 + Math.floor(i / 8) * 3.2 + r() * 0.8, yaw: Math.PI / 2 + (r() - 0.5) * 0.8, tint: OX_T[i % OX_T.length] }))
+    // 壇南邊的羊群
+    const sheep: HerdAnimal[] = Array.from({ length: 60 }, (_, i) => ({ x: 39.5 + r() * 11, z: 12.5 + r() * 6, yaw: r() * 6.28, tint: SH_T[i % SH_T.length] }))
+    const goats: HerdAnimal[] = Array.from({ length: 14 }, () => ({ x: 40 + r() * 10, z: 12.8 + r() * 5.5, yaw: r() * 6.28, tint: '#ffffff' }))
+    return { oxen, sheep, goats }
+  }, [])
+  return (
+    <>
+      <Herd kind="ox" animals={herds.oxen} bounds={[35, -20, 52, -11.5]} activity={0.35} y={surfaceY} />
+      <Herd kind="sheep" animals={herds.sheep} bounds={[39, 12, 51.5, 19]} y={surfaceY} />
+      <Herd kind="goat" animals={herds.goats} bounds={[39, 12, 51.5, 19]} y={surfaceY} />
+    </>
   )
 }
 
