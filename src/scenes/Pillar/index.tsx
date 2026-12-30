@@ -21,7 +21,7 @@ import { Camp } from './camp'
 import { HERO_FIRE } from './layout'
 import { Effects } from './fx'
 import { PillarHUD } from './HUD'
-import { Halo, PillarCloud, ShadowPatcher } from './pillar'
+import { CloudPass, Halo, PillarCloud, ShadowPatcher } from './pillar'
 import { ClockDriver, Lights, Sky } from './sky'
 import { J_LEN, clock, resetClock, shotCam, usePillar, type Journey } from './state'
 import { CineCam, FoldingTabernacle, Ground, JourneyDriver, skipJourney, startJourney } from './world'
@@ -192,6 +192,7 @@ export default function PillarScene({ paused, background, onReady }: SceneProps)
           <ShadowPatcher />
           <JourneyDriver />
           <CineCam />
+          <CloudPass />
           <AudioDriver C={C} />
           {autoQ ? <QualityManager /> : <ManualQuality />}
           {!NO_FX && <Effects />}

@@ -141,7 +141,7 @@ export function Sky() {
 const C_SUN_DAY = new THREE.Color('#fff1dc')
 const C_SUN_DUSK = new THREE.Color('#ff9a52')
 const H_SKY_D = new THREE.Color('#9fbbe6')
-const H_SKY_N = new THREE.Color('#1c2a4a')
+const H_SKY_N = new THREE.Color('#2a3c62')
 const H_GND_D = new THREE.Color('#a07c56')
 const H_GND_N = new THREE.Color('#2a160c')
 const FOG_D = new THREE.Color('#b7c0cc')
@@ -186,6 +186,7 @@ export function Lights() {
   const hemi = useRef<THREE.HemisphereLight>(null)
   const fire = useRef<THREE.PointLight>(null)
   const fill = useRef<THREE.PointLight>(null)
+  const skyFill = useRef<THREE.DirectionalLight>(null)
   const { scene, gl } = useThree()
   const mapSize = quality === 'high' ? (isTouch ? 2048 : 4096) : quality === 'medium' ? 2048 : 1024
   const ext = quality === 'low' ? 45 : 70
@@ -242,7 +243,8 @@ export function Lights() {
       hm.groundColor.copy(H_GND_N).lerp(H_GND_D, day)
       // 夜裡地面反彈的是火柱的暖光
       hm.groundColor.lerp(tmpC.set('#6a2c0e'), fireK * (1 - day) * 0.6)
-      hm.intensity = THREE.MathUtils.lerp(0.22, 0.75, day)
+      // 夜裡的天光比原本亮一點（帷子外側、背對火柱的帳棚不會全黑）
+      hm.intensity = THREE.MathUtils.lerp(0.36, 0.75, day)
     }
     // 火柱的光：在火柱下半段，緩慢晃動
     const f = fire.current
@@ -260,6 +262,15 @@ export function Lights() {
       fl.position.set(PILLAR.x + clock.cloudX, 170 + clock.lift, PILLAR.z)
       fl.intensity = 420 * fireK
       fl.visible = fireK > 0.005
+    }
+    // 夜間的弱環境補光：從高處、偏冷的天光（不投影），讓背對火柱的面有一點層次
+    const sf = skyFill.current
+    if (sf) {
+      sf.intensity = 0.32 * (1 - day)
+      sf.visible = day < 0.98
+      sf.position.set(input.player.x + 120, 300, input.player.z + 160)
+      sf.target.position.set(input.player.x, 0, input.player.z)
+      sf.target.updateMatrixWorld()
     }
     const fg = scene.fog as THREE.Fog | null
     if (fg) {
@@ -305,6 +316,7 @@ export function Lights() {
         shadow-camera-far={900}
       />
       <pointLight ref={fill} color="#ff9a52" intensity={0} distance={3000} decay={1.1} />
+      <directionalLight ref={skyFill} color="#8ea6d8" intensity={0} />
       <pointLight
         ref={fire}
         color="#ff8a3c"

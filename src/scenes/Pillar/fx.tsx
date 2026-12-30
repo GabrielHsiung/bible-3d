@@ -1,5 +1,5 @@
 /**
- * 後製：AO（N8AO，low 關閉）→ 曝光與調色（夜裡偏藍、火光保持暖）→ 光束（從火柱或太陽往外的放射模糊）→ Bloom → AgX → 暗角。
+ * 後製：AO（N8AO，low 關閉）→ 火柱的熱扭曲（局部折射，只在火柱附近的畫面）→ 曝光與調色（夜裡偏藍、火光保持暖）→ 光束（從火柱或太陽往外的放射模糊）→ Bloom → ACES → 暗角。
  */
 import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -63,6 +63,75 @@ class Rays extends Effect {
   }
 }
 
+/** 熱扭曲：在畫面上火柱的軸附近，用往上流動的波紋偏移取樣座標（夜裡、火越旺越明顯） */
+class Heat extends Effect {
+  constructor() {
+    super(
+      'PillarHeat',
+      /* glsl */ `
+      uniform vec2 uA; uniform vec2 uB; uniform float uStr; uniform float uT; uniform float uW; uniform float uAsp;
+      void mainUv(inout vec2 uv){
+        if (uStr < 0.001) return;
+        vec2 ab = (uB - uA) * vec2(uAsp, 1.0);
+        vec2 p = (uv - uA) * vec2(uAsp, 1.0);
+        float h = clamp(dot(p, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+        float d = length(p - ab * h);
+        float m = (1.0 - smoothstep(uW * 0.7, uW * 1.7, d)) * smoothstep(0.0, 0.04, h);
+        if (m < 0.001) return;
+        vec2 q = uv / max(uW, 0.02);
+        float n1 = sin(q.y * 9.0 - uT * 7.0 + sin(q.x * 6.0 + uT * 1.3) * 1.8);
+        float n2 = sin(q.y * 17.0 - uT * 11.0 + q.x * 4.0) * 0.6;
+        float n3 = sin(q.x * 13.0 + q.y * 5.0 - uT * 5.0) * 0.5;
+        uv += vec2(n1 + n2, n3 + n2 * 0.5) * m * uStr * 0.0022;
+      }`,
+      {
+        uniforms: new Map<string, THREE.Uniform>([
+          ['uA', new THREE.Uniform(new THREE.Vector2())],
+          ['uB', new THREE.Uniform(new THREE.Vector2())],
+          ['uStr', new THREE.Uniform(0)],
+          ['uT', new THREE.Uniform(0)],
+          ['uW', new THREE.Uniform(0.1)],
+          ['uAsp', new THREE.Uniform(1)],
+        ]),
+      },
+    )
+  }
+}
+
+const ha = new THREE.Vector3()
+const hb = new THREE.Vector3()
+const hr = new THREE.Vector3()
+function HeatFx() {
+  const heat = useMemo(() => new Heat(), [])
+  useEffect(() => () => heat.dispose(), [heat])
+  useFrame(({ camera, size }) => {
+    const u = heat.uniforms
+    const f = clock.fire
+    const cx = PILLAR.x + clock.cloudX
+    ha.set(cx, 8 + clock.lift, PILLAR.z)
+    const dist = camera.position.distanceTo(ha)
+    // 近看最明顯；太遠（畫面上很細）就關掉
+    const str = f * f * THREE.MathUtils.clamp(1.6 - dist / 900, 0, 1)
+    u.get('uStr')!.value = str
+    if (str < 0.001) return
+    hb.set(cx, 380 + clock.lift, PILLAR.z)
+    hr.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(46).add(ha)
+    // 起點在鏡頭後面時，往柱軸上方挪到鏡頭前面
+    camera.getWorldDirection(fwd)
+    if (ha.clone().sub(camera.position).dot(fwd) < 1) ha.y = camera.position.y + 30
+    ha.project(camera)
+    hb.project(camera)
+    hr.project(camera)
+    const asp = size.width / Math.max(1, size.height)
+    ;(u.get('uA')!.value as THREE.Vector2).set(ha.x * 0.5 + 0.5, ha.y * 0.5 + 0.5)
+    ;(u.get('uB')!.value as THREE.Vector2).set(hb.x * 0.5 + 0.5, hb.y * 0.5 + 0.5)
+    u.get('uW')!.value = THREE.MathUtils.clamp(Math.hypot((hr.x - ha.x) * 0.5 * asp, (hr.y - ha.y) * 0.5), 0.01, 1.5)
+    u.get('uAsp')!.value = asp
+    u.get('uT')!.value = clock.time
+  })
+  return <primitive object={heat} dispose={null} />
+}
+
 const tmp = new THREE.Vector3()
 const fwd = new THREE.Vector3()
 function GradeFx({ n }: { n: number }) {
@@ -114,9 +183,11 @@ export function Effects() {
   return (
     <EffectComposer multisampling={quality === 'high' && !isTouch ? 4 : 0}>
       {quality !== 'low' ? <N8AO halfRes={quality !== 'high'} quality={quality === 'high' ? 'medium' : 'performance'} aoRadius={1.6} distanceFalloff={0.6} intensity={1.8} color="#0c0a08" /> : <></>}
+      <HeatFx />
       <GradeFx n={quality === 'high' ? 28 : quality === 'medium' ? 18 : 10} />
       <Bloom mipmapBlur luminanceThreshold={1.3} luminanceSmoothing={0.35} intensity={0.65} />
-      <ToneMapping mode={ToneMappingMode.AGX} />
+      {/* ACES：火光的橘黃在亮部仍保持飽和（AgX 會把火洗成米色） */}
+      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       <Vignette offset={0.3} darkness={0.45} />
     </EffectComposer>
   )
