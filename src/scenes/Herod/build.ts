@@ -1022,6 +1022,8 @@ function gateHouse(p: Parts, f: GB, g: GB, x: number, z: number, rot: number, y0
  */
 function gateDetail(p: Parts, f: GB, P: (u: number, v: number) => [number, number], rot: number, y0: number, gw: number, gh: number, top: number, hw: number, D: number, faces = [-1, 1], merlonV = 1.85) {
   const dk = p.get('dark')
+  // 門框、楣樑、花飾、窗框用光滑的抹面石（與琢邊方石的牆面分得出來）
+  const tr = p.get('white')
   for (const face of faces) {
     // 側柱（三道退階線腳）
     for (const s of [-1, 1]) {
@@ -1030,25 +1032,25 @@ function gateDetail(p: Parts, f: GB, P: (u: number, v: number) => [number, numbe
         const u = s * (gw / 2 + w / 2 + i * w)
         const t = 0.36 - i * 0.1
         const [jx, jz] = P(u, face * (D + t / 2))
-        f.box(jx, y0, jz, w, gh + 0.3 + i * 0.32, t, i === 1 ? '#efe7d7' : '#f8f2e6', rot)
+        tr.box(jx, y0, jz, w, gh + 0.3 + i * 0.32, t, i === 1 ? '#efe7d7' : '#f8f2e6', rot)
       }
       // 碰撞：側柱合成一塊（只在門洞外側，不擋通道）
       const [cxx, czz] = P(s * (gw / 2 + 0.54), face * (D + 0.18))
       p.box([cxx, y0 + (gh + 0.3) / 2, czz], [0.54, (gh + 0.3) / 2, 0.18], rot)
       // 門檻兩端的護角石
       const [bx, bz2] = P(s * (gw / 2 + 0.2), face * (D + 0.25))
-      f.box(bx, y0, bz2, 0.4, 0.5, 0.5, '#e4dccb', rot)
+      tr.box(bx, y0, bz2, 0.4, 0.5, 0.5, '#e4dccb', rot)
       p.box([bx, y0 + 0.25, bz2], [0.2, 0.25, 0.25], rot)
     }
     // 楣樑：三道線腳往外挑
     for (let i = 0; i < 3; i++) {
       const [lx, lz] = P(0, face * (D + 0.06 + i * 0.07))
-      f.box(lx, y0 + gh + 0.3 + i * 0.3, lz, gw + 2.4 - (2 - i) * 0.25, 0.3, 0.2 + i * 0.2, i === 2 ? '#fbf6ea' : '#f3ecdc', rot)
+      tr.box(lx, y0 + gh + 0.3 + i * 0.3, lz, gw + 2.4 - (2 - i) * 0.25, 0.3, 0.2 + i * 0.2, i === 2 ? '#fbf6ea' : '#f3ecdc', rot)
     }
     // 楣樑上的飾帶：圓形玫瑰花飾（考古所見第二聖殿時期的石雕紋樣）
     for (let k = -3; k <= 3; k++) {
       const [rx, rz] = P(k * ((gw + 1.6) / 7), face * (D + 0.12))
-      f.box(rx, y0 + gh + 1.35, rz, 0.42, 0.42, 0.12, '#fffaf0', rot + Math.PI / 4)
+      tr.box(rx, y0 + gh + 1.35, rz, 0.42, 0.42, 0.12, '#fffaf0', rot + Math.PI / 4)
     }
     // 上層房間的窗：三扇（中間較大），窗框＋暗色窗洞＋窗台
     const wy = y0 + gh + (top - y0 - gh) * 0.42
@@ -1059,11 +1061,11 @@ function gateDetail(p: Parts, f: GB, P: (u: number, v: number) => [number, numbe
       const [wx, wz] = P(u, face * (D + 0.02))
       dk.box(wx, wy, wz, ww, wh, 0.05, '#1d1812', rot)
       const [fx, fz] = P(u, face * (D + 0.07))
-      f.box(fx, wy - 0.25, fz, ww + 0.5, 0.25, 0.22, '#fbf6ea', rot)
-      f.box(fx, wy + wh, fz, ww + 0.5, 0.3, 0.18, '#fbf6ea', rot)
+      tr.box(fx, wy - 0.25, fz, ww + 0.5, 0.25, 0.22, '#fbf6ea', rot)
+      tr.box(fx, wy + wh, fz, ww + 0.5, 0.3, 0.18, '#fbf6ea', rot)
       for (const s of [-1, 1]) {
         const [sx2, sz2] = P(u + s * (ww / 2 + 0.11), face * (D + 0.06))
-        f.box(sx2, wy, sz2, 0.22, wh, 0.12, '#f5efe2', rot)
+        tr.box(sx2, wy, sz2, 0.22, wh, 0.12, '#f5efe2', rot)
       }
     }
     // 頂上的階梯形雉堞（兩層）

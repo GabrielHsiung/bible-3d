@@ -382,7 +382,7 @@ function ox(b: AB) {
   b.ellipsoid([0, 1.0, 0.45], [0.35, 0.4, 0.42], PART.BODY, coatCol, { seg: [16, 12], bump: mus })
   b.ellipsoid([0, 1.06, -0.56], [0.32, 0.36, 0.38], PART.BODY, coatCol, { seg: [16, 12], bump: mus })
   // 肩峰
-  b.ellipsoid([0, 1.3, 0.5], [0.17, 0.15, 0.3], PART.BODY, (p, n) => mix(coatCol(p, n), coatDark, 0.35), { seg: [14, 10], pitch: -0.2 })
+  b.ellipsoid([0, 1.27, 0.5], [0.17, 0.13, 0.3], PART.BODY, (p, n) => mix(coatCol(p, n), coatDark, 0.35), { seg: [14, 10], pitch: -0.2 })
   // 垂皮：從下巴垂到前胸的皮褶
   b.ellipsoid([0, 0.78, 0.8], [0.055, 0.3, 0.26], PART.BODY, (p, n) => mix(coatCol(p, n), belly, 0.3), { seg: [10, 10], pitch: 0.35 })
   // 脖子
@@ -437,9 +437,9 @@ function ox(b: AB) {
     b.ellipsoid([sx * 0.22, 1.3, -0.6], [0.07, 0.06, 0.09], PART.BODY, (p, n) => mix(coatCol(p, n), coatDark, 0.15), { seg: [6, 4] })
     b.ellipsoid([sx * 0.11, 1.22, -0.9], [0.06, 0.07, 0.07], PART.BODY, coatCol, { seg: [6, 4] })
     // 肩胛與上臂的肌肉，前腿接到身上的地方
-    b.ellipsoid([sx * 0.25, 1.0, 0.52], [0.1, 0.32, 0.2], PART.BODY, coatCol, { seg: [10, 8], pitch: -0.3 })
+    b.ellipsoid([sx * 0.235, 1.0, 0.52], [0.075, 0.3, 0.2], PART.BODY, coatCol, { seg: [10, 8], pitch: -0.3 })
     // 後腿大腿的肌肉
-    b.ellipsoid([sx * 0.22, 1.0, -0.7], [0.13, 0.3, 0.24], PART.BODY, coatCol, { seg: [10, 8], pitch: 0.15 })
+    b.ellipsoid([sx * 0.215, 0.98, -0.68], [0.085, 0.28, 0.22], PART.BODY, coatCol, { seg: [10, 8], pitch: 0.15 })
   }
   b.ellipsoid([0, 0.78, 0.68], [0.17, 0.14, 0.14], PART.BODY, (p, n) => mix(coatCol(p, n), belly, 0.35), { seg: [10, 8] })
   // 兩角之間的頭頂（額頂突起）

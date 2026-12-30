@@ -260,7 +260,7 @@ export function SolomonHUD({ mode, chapter }: { mode: ModeId; chapter?: number }
       {!cutaway && <PoiCard />}
       <Places />
       {isTouch && <Joystick />}
-      {cutaway && <div className="hint sl-hint">剖面：殿的南牆、旁屋與屋頂拿掉了。右邊是聖所（十個金燈臺、十張桌子、香壇），幔子後面是全貼精金的至聖所：兩個高 10 肘的基路伯，翅膀從北牆伸到南牆，約櫃在翅膀底下。拖曳可繞著看，再按一次回到玩家。</div>}
+      {cutaway && !ded && <div className="hint sl-hint">剖面：殿的南牆、旁屋與屋頂拿掉了。右邊是聖所（十個金燈臺、十張桌子、香壇），幔子後面是全貼精金的至聖所：兩個高 10 肘的基路伯，翅膀從北牆伸到南牆，約櫃在翅膀底下。拖曳可繞著看，再按一次回到玩家。</div>}
       {hint && !cutaway && !ded && (
         <div className="hint sl-hint">
           {isTouch ? '左下搖桿移動、拖曳畫面轉視角。' : 'WASD 移動、Shift 跑、拖曳滑鼠轉視角、C 剖面、G 獻殿。'}
