@@ -555,7 +555,7 @@ export function Crowd() {
     <>
       <instancedMesh ref={refs[0]} args={[layers[0].body, bodyMat, N]} castShadow receiveShadow frustumCulled={false} />
       <instancedMesh ref={refs[1]} args={[layers[0].skin, headMat, N]} frustumCulled={false} />
-      {layers[0].mantle && <instancedMesh ref={mantleRef} args={[layers[0].mantle, mantleMat, N]} castShadow receiveShadow frustumCulled={false} />}
+      {layers[0].mantle && <instancedMesh ref={mantleRef} args={[layers[0].mantle, mantleMat, N]} receiveShadow frustumCulled={false} />}
       <instancedMesh ref={refs[2]} args={[layers[1].body, bodyMat, N]} receiveShadow frustumCulled={false} />
       <instancedMesh ref={refs[3]} args={[layers[1].skin, headMat, N]} frustumCulled={false} />
       {proxies.map((p, i) => (

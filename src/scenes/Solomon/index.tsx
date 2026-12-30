@@ -34,12 +34,57 @@ function ReadySignal({ onReady }: { onReady?: () => void }) {
 }
 
 /** 效能檢查：window.__solomonInfo() 回傳三角形數與 draw call */
+/** 效能檢查：window.__solomonFrame() 回傳下一個完整畫格（含陰影、後製）的三角形與 draw call */
+function FrameMeter() {
+  const gl = useThree((s) => s.gl)
+  const st = useRef<{ k: number; done: ((v: unknown) => void) | null }>({ k: 0, done: null })
+  useEffect(() => {
+    ;(window as unknown as Record<string, unknown>).__solomonFrame = () =>
+      new Promise((res) => {
+        st.current = { k: 1, done: res }
+      })
+  }, [])
+  useFrame(() => {
+    const s = st.current
+    if (s.k === 1) {
+      gl.info.autoReset = false
+      gl.info.reset()
+      s.k = 2
+    } else if (s.k === 2) {
+      const r = { calls: gl.info.render.calls, triangles: gl.info.render.triangles }
+      gl.info.autoReset = true
+      s.k = 0
+      s.done?.(r)
+    }
+  })
+  return null
+}
+
 function InfoHook() {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   useEffect(() => {
     const w = window as unknown as { __solomonInfo: () => unknown; __solomonTris: () => unknown }
     w.__solomonInfo = () => ({ ...gl.info.render })
+    // 效能檢查：場景裡所有可見網格的三角形總數（InstancedMesh 乘上數量；不扣視錐剔除，是上限）
+    ;(window as unknown as Record<string, unknown>).__solomonTotal = () => {
+      let tris = 0
+      let meshes = 0
+      const top: [string, number][] = []
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh
+        if (!m.isMesh) return
+        for (let q: THREE.Object3D | null = m; q; q = q.parent) if (!q.visible) return
+        const g = m.geometry
+        const n = (g.index ? g.index.count : g.attributes.position.count) / 3
+        const k = (m as unknown as THREE.InstancedMesh).isInstancedMesh ? (m as unknown as THREE.InstancedMesh).count : 1
+        tris += n * k
+        meshes++
+        top.push([(m.material as THREE.Material).type + ':' + (m.name || m.parent?.type || ''), Math.round(n * k)])
+      })
+      return { tris: Math.round(tris), meshes, top: top.sort((a, b) => b[1] - a[1]).slice(0, 12) }
+    }
+
     // 截圖腳本用：場景狀態（剖面、雲彩、獻殿）
     ;(window as unknown as Record<string, unknown>).__solomonState = useS
     // 每個網格的三角形數（含 InstancedMesh 的數量），由大到小
@@ -157,6 +202,7 @@ export default function SolomonScene({ mode, chapter, paused, background, onRead
           {!NO_FX && <Effects />}
           <ReadySignal onReady={onReady} />
           <InfoHook />
+          <FrameMeter />
         </Suspense>
       </Canvas>
       {!background && <SolomonHUD mode={mode} chapter={chapter} />}

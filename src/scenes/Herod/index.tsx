@@ -35,14 +35,59 @@ function ReadySignal({ onReady }: { onReady?: () => void }) {
 }
 
 /** 效能檢查：window.__herodInfo() 回傳三角形數與 draw call */
+/** 效能檢查：window.__herodFrame() 回傳下一個完整畫格（含陰影、後製）的三角形與 draw call */
+function FrameMeter() {
+  const gl = useThree((s) => s.gl)
+  const st = useRef<{ k: number; done: ((v: unknown) => void) | null }>({ k: 0, done: null })
+  useEffect(() => {
+    ;(window as unknown as Record<string, unknown>).__herodFrame = () =>
+      new Promise((res) => {
+        st.current = { k: 1, done: res }
+      })
+  }, [])
+  useFrame(() => {
+    const s = st.current
+    if (s.k === 1) {
+      gl.info.autoReset = false
+      gl.info.reset()
+      s.k = 2
+    } else if (s.k === 2) {
+      const r = { calls: gl.info.render.calls, triangles: gl.info.render.triangles }
+      gl.info.autoReset = true
+      s.k = 0
+      s.done?.(r)
+    }
+  })
+  return null
+}
+
 function InfoHook() {
   const gl = useThree((s) => s.gl)
+  const scene = useThree((s) => s.scene)
   useEffect(() => {
+    // 效能檢查：場景裡所有可見網格的三角形總數（InstancedMesh 乘上數量；不扣視錐剔除，是上限）
+    ;(window as unknown as Record<string, unknown>).__herodTotal = () => {
+      let tris = 0
+      let meshes = 0
+      const top: [string, number][] = []
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh
+        if (!m.isMesh) return
+        for (let q: THREE.Object3D | null = m; q; q = q.parent) if (!q.visible) return
+        const g = m.geometry
+        const n = (g.index ? g.index.count : g.attributes.position.count) / 3
+        const k = (m as unknown as THREE.InstancedMesh).isInstancedMesh ? (m as unknown as THREE.InstancedMesh).count : 1
+        tris += n * k
+        meshes++
+        top.push([(m.material as THREE.Material).type + ':' + (m.name || m.parent?.type || ''), Math.round(n * k)])
+      })
+      return { tris: Math.round(tris), meshes, top: top.sort((a, b) => b[1] - a[1]).slice(0, 12) }
+    }
     const w = window as unknown as { __herodInfo: () => unknown; __herodGo: (at: [number, number, number], look: [number, number, number]) => void }
     w.__herodInfo = () => ({ ...gl.info.render })
     // 測試用：傳送到任意位置並看向某點（截圖腳本使用）
     w.__herodGo = (at, look) => useH.getState().go(at, look)
-  }, [gl])
+  }, [gl, scene])
   return null
 }
 
@@ -163,6 +208,7 @@ export default function HerodScene({ mode, chapter, paused, background, onReady 
           {!NO_FX && <Effects />}
           <ReadySignal onReady={onReady} />
           <InfoHook />
+          <FrameMeter />
         </Suspense>
       </Canvas>
       {!background && <HerodHUD mode={mode} chapter={chapter} />}

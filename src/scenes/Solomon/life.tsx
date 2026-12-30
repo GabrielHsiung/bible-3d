@@ -493,10 +493,10 @@ export function Sacrifices() {
     const OX_T = ['#ffffff', '#d8c8b8', '#b89c80', '#f0e6dc', '#c9b59e', '#e8d8c4']
     const SH_T = ['#ffffff', '#f4eee4', '#fffaf0', '#e8e0d2']
     // 壇北邊的公牛（等著宰殺；牽牛的人另見近處人物）
-    const oxen: HerdAnimal[] = Array.from({ length: 16 }, (_, i) => ({ x: 36 + (i % 8) * 2 + r() * 0.6, z: -18.5 + Math.floor(i / 8) * 3.2 + r() * 0.8, yaw: Math.PI / 2 + (r() - 0.5) * 0.8, tint: OX_T[i % OX_T.length] }))
+    const oxen: HerdAnimal[] = Array.from({ length: 10 }, (_, i) => ({ x: 36 + (i % 5) * 3 + r() * 0.6, z: -18.5 + Math.floor(i / 5) * 3.6 + r() * 0.8, yaw: Math.PI / 2 + (r() - 0.5) * 0.8, tint: OX_T[i % OX_T.length] }))
     // 壇南邊的羊群
-    const sheep: HerdAnimal[] = Array.from({ length: 60 }, (_, i) => ({ x: 39.5 + r() * 11, z: 12.5 + r() * 6, yaw: r() * 6.28, tint: SH_T[i % SH_T.length] }))
-    const goats: HerdAnimal[] = Array.from({ length: 14 }, () => ({ x: 40 + r() * 10, z: 12.8 + r() * 5.5, yaw: r() * 6.28, tint: '#ffffff' }))
+    const sheep: HerdAnimal[] = Array.from({ length: 30 }, (_, i) => ({ x: 39.5 + r() * 11, z: 12.5 + r() * 6, yaw: r() * 6.28, tint: SH_T[i % SH_T.length] }))
+    const goats: HerdAnimal[] = Array.from({ length: 8 }, () => ({ x: 40 + r() * 10, z: 12.8 + r() * 5.5, yaw: r() * 6.28, tint: '#ffffff' }))
     return { oxen, sheep, goats }
   }, [])
   return (

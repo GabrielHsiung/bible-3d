@@ -199,15 +199,16 @@ function hoofLeg(b: AB, part: number, x: number, z: number, H: number, R: number
   b.tube(pts, radii, part, col, seg)
   // 關節的骨節（膝的前面、飛節的後面突出一點）
   const k = pts[front ? 2 : 3]
-  b.ellipsoid([k[0], k[1], k[2] + (front ? 0.012 : -0.02) * H], [radii[front ? 2 : 3] * 1.05, radii[front ? 2 : 3] * 1.15, radii[front ? 2 : 3] * 1.1], part, col, { seg: [8, 6] })
+  const small = H < 0.7
+  b.ellipsoid([k[0], k[1], k[2] + (front ? 0.012 : -0.02) * H], [radii[front ? 2 : 3] * 1.05, radii[front ? 2 : 3] * 1.15, radii[front ? 2 : 3] * 1.1], part, col, { seg: small ? [6, 4] : [7, 5] })
   // 偶蹄：兩瓣，前尖、後跟圓；蹄冠一圈稍淺
   const e = pts[pts.length - 1]
   for (const sx of [-1, 1]) {
-    b.ellipsoid([e[0] + sx * 0.034 * H, 0.028 * H, e[2] + 0.025 * H], [0.03 * H, 0.032 * H, 0.06 * H], part, (q) => mix(hoof, hex('#4a3a2c'), sstep(0.045 * H, 0.06 * H, q.y)), { seg: [8, 6], pitch: -0.25 })
+    b.ellipsoid([e[0] + sx * 0.034 * H, 0.028 * H, e[2] + 0.025 * H], [0.03 * H, 0.032 * H, 0.06 * H], part, (q) => mix(hoof, hex('#4a3a2c'), sstep(0.045 * H, 0.06 * H, q.y)), { seg: small ? [6, 4] : [7, 5], pitch: -0.25 })
   }
   // 懸蹄（球節後面兩個小突起）
   const f = pts[pts.length - 2]
-  for (const sx of [-1, 1]) b.ellipsoid([f[0] + sx * 0.022 * H, f[1] - 0.01 * H, f[2] - 0.045 * H], [0.012 * H, 0.016 * H, 0.014 * H], part, () => hoof, { seg: [6, 4] })
+  for (const sx of [-1, 1]) b.ellipsoid([f[0] + sx * 0.022 * H, f[1] - 0.01 * H, f[2] - 0.045 * H], [0.012 * H, 0.016 * H, 0.014 * H], part, () => hoof, { seg: [5, 3] })
 }
 
 /* ---------------- 綿羊（阿瓦西肥尾羊） ---------------- */
@@ -232,13 +233,20 @@ function sheep(b: AB) {
   let s = 3
   const r = () => ((s = (s * 16807) % 2147483647) / 2147483647)
   // 毛簇埋進身體一半，只露出起伏的弧面（太大太外面會像一堆棉花球）
-  for (let i = 0; i < 44; i++) {
+  for (let i = 0; i < 30; i++) {
     const u = r() * Math.PI * 2
     const v = Math.acos(1 - r() * 1.35) // 偏向上半部
     const d = new THREE.Vector3(Math.sin(v) * Math.cos(u), Math.cos(v), Math.sin(v) * Math.sin(u))
     const c: C3 = [d.x * 0.2, 0.56 + d.y * 0.185, -0.02 + d.z * 0.41]
-    const rr = 0.055 + r() * 0.03
-    const g = new THREE.IcosahedronGeometry(rr, 1)
+    const rr = 0.06 + r() * 0.035
+    // 低面數的毛簇（埋進身體一半，只看得到圓弧；法線改成從中心放射，看起來是圓的）
+    const g = new THREE.IcosahedronGeometry(rr, 0)
+    const gp = g.attributes.position
+    const gn = g.attributes.normal
+    for (let j = 0; j < gp.count; j++) {
+      const v = new THREE.Vector3(gp.getX(j), gp.getY(j), gp.getZ(j)).normalize()
+      gn.setXYZ(j, v.x, v.y, v.z)
+    }
     g.translate(c[0], c[1], c[2])
     b.add(g, PART.BODY, woolCol)
   }
@@ -274,7 +282,7 @@ function sheep(b: AB) {
     [PART.BL, 1, false],
     [PART.BR, -1, false],
   ] as const) {
-    hoofLeg(b, part, sx * 0.11, front ? 0.29 : -0.3, 0.47, 0.068, front, (p) => (p.y > 0.33 ? woolCol(p, new THREE.Vector3(0, 0, 1)) : mix(face, faceDark, 0.2 + sstep(0.12, 0.03, p.y) * 0.4)), hoof, 7)
+    hoofLeg(b, part, sx * 0.11, front ? 0.29 : -0.3, 0.47, 0.068, front, (p) => (p.y > 0.33 ? woolCol(p, new THREE.Vector3(0, 0, 1)) : mix(face, faceDark, 0.2 + sstep(0.12, 0.03, p.y) * 0.4)), hoof, 6)
   }
 }
 
@@ -349,7 +357,7 @@ function goat(b: AB) {
     [PART.BL, 1, false],
     [PART.BR, -1, false],
   ] as const) {
-    hoofLeg(b, part, sx * 0.09, front ? 0.28 : -0.29, 0.5, 0.052, front, (p) => hairCol(p, new THREE.Vector3(0, 0.3, 1)), hoof, 7)
+    hoofLeg(b, part, sx * 0.09, front ? 0.28 : -0.29, 0.5, 0.052, front, (p) => hairCol(p, new THREE.Vector3(0, 0.3, 1)), hoof, 6)
   }
 }
 
@@ -370,7 +378,7 @@ function ox(b: AB) {
   const mus = (d: THREE.Vector3) => 1 + (vnoise3(d.x * 2.5 + 1, d.y * 2.5, d.z * 2.5) - 0.5) * 0.08
   // 牛的軀幹接近方桶形：用超橢球（p = 2.7）讓背平、肚子平、側面直，不像氣球
   const boxy = (d: THREE.Vector3) => mus(d) * Math.pow(Math.pow(Math.abs(d.x), 2.7) + Math.pow(Math.abs(d.y), 2.7) + Math.pow(Math.abs(d.z), 2.4), -1 / 2.7) * 0.93
-  b.ellipsoid([0, 1.02, -0.02], [0.32, 0.35, 0.8], PART.BODY, coatCol, { seg: [26, 16], bump: boxy })
+  b.ellipsoid([0, 1.02, -0.02], [0.32, 0.35, 0.8], PART.BODY, coatCol, { seg: [22, 14], bump: boxy })
   b.ellipsoid([0, 1.0, 0.45], [0.35, 0.4, 0.42], PART.BODY, coatCol, { seg: [16, 12], bump: mus })
   b.ellipsoid([0, 1.06, -0.56], [0.32, 0.36, 0.38], PART.BODY, coatCol, { seg: [16, 12], bump: mus })
   // 肩峰
@@ -426,8 +434,8 @@ function ox(b: AB) {
   b.ellipsoid([0, 0.48, -1.0], [0.05, 0.12, 0.05], PART.TAIL, () => hex('#1e1510'), { seg: [8, 6] })
   // 骨架的輪廓：腰角（髖骨在背後兩側突出）、坐骨、尾根、肩胛、胸前的胸骨
   for (const sx of [-1, 1]) {
-    b.ellipsoid([sx * 0.22, 1.3, -0.6], [0.07, 0.06, 0.09], PART.BODY, (p, n) => mix(coatCol(p, n), coatDark, 0.15), { seg: [8, 6] })
-    b.ellipsoid([sx * 0.11, 1.22, -0.9], [0.06, 0.07, 0.07], PART.BODY, coatCol, { seg: [8, 6] })
+    b.ellipsoid([sx * 0.22, 1.3, -0.6], [0.07, 0.06, 0.09], PART.BODY, (p, n) => mix(coatCol(p, n), coatDark, 0.15), { seg: [6, 4] })
+    b.ellipsoid([sx * 0.11, 1.22, -0.9], [0.06, 0.07, 0.07], PART.BODY, coatCol, { seg: [6, 4] })
     // 肩胛與上臂的肌肉，前腿接到身上的地方
     b.ellipsoid([sx * 0.25, 1.0, 0.52], [0.1, 0.32, 0.2], PART.BODY, coatCol, { seg: [10, 8], pitch: -0.3 })
     // 後腿大腿的肌肉
@@ -444,7 +452,7 @@ function ox(b: AB) {
     [PART.BL, 1, false],
     [PART.BR, -1, false],
   ] as const) {
-    hoofLeg(b, part, sx * 0.19, front ? 0.55 : -0.62, front ? 1.0 : 1.02, front ? 0.16 : 0.17, front, (p) => mix(coat, coatDark, sstep(0.7, 0.15, p.y) * 0.8), hoof, 9)
+    hoofLeg(b, part, sx * 0.19, front ? 0.55 : -0.62, front ? 1.0 : 1.02, front ? 0.16 : 0.17, front, (p) => mix(coat, coatDark, sstep(0.7, 0.15, p.y) * 0.8), hoof, 8)
   }
 }
 
