@@ -261,6 +261,85 @@ export function plasterMaps(): Maps {
 }
 
 /**
+ * 祭壇的石頭（米多特 3:4）：沒有被鐵器碰過的整塊田石（不規則、圓鈍的邊），外面刷了石灰。
+ * 每張貼圖 4 m 見方，約 6 × 6 塊石頭（每塊約 0.7 m）；石灰在凸面厚、在石縫裡積成較暗的線，
+ * 有些地方石灰剝落露出灰褐色的石頭。
+ */
+export function fieldstoneMaps(): Maps {
+  const key = 'fieldstone'
+  if (cache.has(key)) return cache.get(key) as Maps
+  const r = rng(17)
+  const n = 512
+  const cells = 6
+  const cs = n / cells
+  const pts: [number, number, number][] = []
+  for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) pts.push([(i + 0.15 + r() * 0.7) * cs, (j + 0.15 + r() * 0.7) * cs, r()])
+  const gr = grain(r, n)
+  const h = new Float32Array(n * n)
+  const col = canvas(n)
+  const g = col.getContext('2d')!
+  const img = g.createImageData(n, n)
+  const rough = canvas(n)
+  const rg = rough.getContext('2d')!
+  const rimg = rg.createImageData(n, n)
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const ci = Math.floor(x / cs)
+      const cj = Math.floor(y / cs)
+      let d1 = 1e9
+      let d2 = 1e9
+      let id = 0
+      for (let dj = -1; dj <= 1; dj++)
+        for (let di = -1; di <= 1; di++) {
+          const ii = (ci + di + cells) % cells
+          const jj = (cj + dj + cells) % cells
+          const q = pts[jj * cells + ii]
+          // 環繞：把鄰格的點平移到這一側
+          const px = q[0] + (ci + di - ii) * cs
+          const py = q[1] + (cj + dj - jj) * cs
+          // 稍微壓扁成橫躺的石頭
+          const dd = Math.hypot((x - px) * 0.85, (y - py) * 1.15)
+          if (dd < d1) {
+            d2 = d1
+            d1 = dd
+            id = jj * cells + ii
+          } else if (dd < d2) d2 = dd
+        }
+      const edge = d2 - d1
+      const k = y * n + x
+      // 圓鈍的石頭：離石縫越遠越高（飽和），加上石面的起伏
+      const dome = Math.min(1, edge / 22)
+      const bulge = dome * dome * (3 - 2 * dome)
+      const sv = pts[id][2]
+      h[k] = bulge * (0.75 + sv * 0.25) + gr[k] * 0.35
+      // 石灰：大部分覆蓋；凸出又被磨到的地方偶爾剝落
+      const peel = gr[k] > 0.78 && bulge > 0.7 && sv > 0.45 ? Math.min(1, (gr[k] - 0.78) * 9) : 0
+      const joint = 1 - bulge
+      // 石灰把石縫填得很滿，只留下淺淺的陰影線
+      const jl = joint * joint
+      let R = 246 - jl * 22 - (1 - gr[k]) * 12
+      let G = 240 - jl * 25 - (1 - gr[k]) * 13
+      let B = 226 - jl * 30 - (1 - gr[k]) * 15
+      // 露出的石頭：灰褐色的石灰岩
+      R = R * (1 - peel) + (168 + sv * 30) * peel
+      G = G * (1 - peel) + (156 + sv * 26) * peel
+      B = B * (1 - peel) + (136 + sv * 20) * peel
+      img.data[k * 4] = R
+      img.data[k * 4 + 1] = G
+      img.data[k * 4 + 2] = B
+      img.data[k * 4 + 3] = 255
+      const ro = 225 + joint * 25 - peel * 20
+      rimg.data[k * 4] = rimg.data[k * 4 + 1] = rimg.data[k * 4 + 2] = ro
+      rimg.data[k * 4 + 3] = 255
+    }
+  g.putImageData(img, 0, 0)
+  rg.putImageData(rimg, 0, 0)
+  const out = { map: tex(col, true), normalMap: tex(normalFrom(h, n, 2.2), false), roughnessMap: tex(rough, false) }
+  cache.set(key, out)
+  return out
+}
+
+/**
  * 警告石碑上的希臘文（1871 年 Clermont-Ganneau 發現，今藏伊斯坦堡考古博物館；7 行大寫字母）。
  */
 export const WARNING_GREEK = [

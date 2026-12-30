@@ -19,7 +19,7 @@ import { FireLight, Flames, Smoke } from '../../components/sacred/Flame'
 import { ALTAR, C, SOREG, Y3, Y4, cx, cz } from './data'
 import { buildAll, type Built, type ColumnSpot, type MatKey } from './build'
 import { farTerrain, groundH, nearTerrain } from './terrain'
-import { ashlarMaps, inscriptionTex, pavingMaps, plasterMaps } from './tex'
+import { ashlarMaps, fieldstoneMaps, inscriptionTex, pavingMaps, plasterMaps } from './tex'
 import { useH } from './state'
 
 const isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
@@ -115,6 +115,12 @@ function useMaterials() {
       goldIn: baseMat.goldIn,
       bronze: sacredMat.bronze,
       dark: std({ roughness: 1 }),
+      altar: (() => {
+        const fs = fieldstoneMaps()
+        return std({ map: fs.map, normalMap: fs.normalMap, roughnessMap: fs.roughnessMap, color: '#f4ecdc', normalScale: new THREE.Vector2(0.9, 0.9) })
+      })(),
+      silver: std({ color: '#e6e8ec', metalness: 1, roughness: 0.28 }),
+      ash: std({ roughness: 1 }),
     }
     const marble = new THREE.MeshStandardMaterial({ color: '#e2dacb', roughness: 0.42, map: fine.map, normalMap: fine.normalMap, normalScale: new THREE.Vector2(0.25, 0.25) })
     return { m, marble }
@@ -567,29 +573,24 @@ export function Dust({ count = 700 }: { count?: number }) {
   return <points ref={ref} geometry={geo} material={mat} frustumCulled={false} userData={{ noPathTrace: true }} />
 }
 
-/** 祭壇上的火與煙 */
+/** 祭壇上的火與煙：東邊的大柴堆（火最大）、西南燒香用的炭火堆（小火）；柴本身在 build.ts 的 altar() */
 export function AltarFire() {
   const top = Y3 + 9 * C
   const x = cx(ALTAR.x)
   const items = useMemo(
     () => [
-      { p: [x - 1.5, top, -1] as [number, number, number], w: 2.6, h: 2.8 },
-      { p: [x + 1.8, top, 1.2] as [number, number, number], w: 2, h: 2.1 },
-      { p: [x - 0.2, top, 2.6] as [number, number, number], w: 1.4, h: 1.5 },
+      { p: [x + 6 * C - 0.6, top + 0.5, -0.6] as [number, number, number], w: 2.6, h: 3.0 },
+      { p: [x + 6 * C + 0.9, top + 0.5, 0.8] as [number, number, number], w: 2.1, h: 2.3 },
+      { p: [x + 6 * C - 0.1, top + 0.5, 1.6] as [number, number, number], w: 1.5, h: 1.6 },
+      { p: [x - 6 * C, top + 0.3, 6 * C] as [number, number, number], w: 0.9, h: 0.8 },
     ],
     [x, top],
   )
   return (
     <group>
-      {/* 柴堆 */}
-      {items.map((it, i) => (
-        <mesh key={i} position={[it.p[0], top + 0.3, it.p[2]]} rotation={[0, i, 0]} material={sacredMat.log} castShadow>
-          <boxGeometry args={[it.w * 1.1, 0.6, it.w * 0.7]} />
-        </mesh>
-      ))}
       <Flames items={items} turbulence={1.2} intensity={1.2} seed={9} />
-      <FireLight position={[x, top + 1.5, 0]} intensity={40} distance={30} decay={1.5} />
-      <Smoke count={110} spread={1.8} height={40} size={4} speed={0.09} swirl={0.5} opacity={0.22} position={[x, top + 1, 0]} />
+      <FireLight position={[x + 6 * C, top + 1.5, 0]} intensity={40} distance={30} decay={1.5} />
+      <Smoke count={110} spread={1.8} height={40} size={4} speed={0.09} swirl={0.5} opacity={0.22} position={[x + 6 * C, top + 1, 0]} />
     </group>
   )
 }

@@ -12,7 +12,7 @@ import {
   TUNNEL_N, WC, Y1, Y2, Y3, Y4, cx, cz, southZ, tunnelY, westX,
 } from './data'
 
-export type MatKey = 'wall' | 'fine' | 'pave' | 'plaster' | 'wood' | 'tile' | 'gold' | 'goldIn' | 'bronze' | 'dark' | 'white'
+export type MatKey = 'wall' | 'fine' | 'pave' | 'plaster' | 'wood' | 'tile' | 'gold' | 'goldIn' | 'bronze' | 'dark' | 'white' | 'altar' | 'silver' | 'ash'
 export type Col =
   | { k: 'box'; p: [number, number, number]; h: [number, number, number]; ry?: number; rx?: number }
   | { k: 'hull'; pts: number[] }
@@ -825,35 +825,9 @@ function courts(p: Parts) {
   f.box(ix + 0.3, Y2, 0, 0.3, 1 * C + 0.4, az * 2 - TA * 2, '#efe7d6')
   p.box([ix + 0.3, Y2 + 1.5, 0], [0.3, 1.5, az - TA])
 
-  // ---- 祭壇（米多特 3:1：底 32、圍台 30、頂 28 肘見方，高 10 肘；四角有角）----
+  // ---- 祭壇：見 altar()（米多特 3:1–4）----
   const A0 = X(ALTAR.x)
-  const wsh = p.get('white')
-  wsh.box(A0, Y3, 0, 32 * C, 1 * C, 32 * C, '#e9e3d6')
-  wsh.box(A0, Y3 + C, 0, 30 * C, 5 * C, 30 * C, '#ece7dc')
-  // 中間的紅線（血）
-  wsh.box(A0, Y3 + 5.5 * C, 0, 30 * C + 0.04, 0.12, 30 * C + 0.04, '#7c2a22')
-  wsh.box(A0, Y3 + 6 * C, 0, 28 * C, 3 * C, 28 * C, '#eee9df')
-  for (const [sx, sz2] of [
-    [-1, -1],
-    [1, -1],
-    [-1, 1],
-    [1, 1],
-  ])
-    wsh.box(A0 + sx * 13 * C, Y3 + 9 * C, sz2 * 13 * C, C, C, C, '#e6dfd0')
-  // 南邊的斜坡（32 × 16 肘）
-  {
-    const z0 = 16 * C
-    const z1 = z0 + 32 * C
-    const hw = 8 * C
-    const ytop = Y3 + 9 * C
-    const col = wsh.color('#e8e2d4')
-    wsh.quad([A0 - hw, Y3, z1], [A0 + hw, Y3, z1], [A0 + hw, ytop, z0 - 1], [A0 - hw, ytop, z0 - 1], [0, 0.85, 0.5], col, Y3)
-    for (const sx of [-1, 1]) {
-      const xx = A0 + sx * hw
-      if (sx > 0) wsh.tri([xx, Y3, z1], [xx, Y3, z0 - 1], [xx, ytop, z0 - 1], col, Y3)
-      else wsh.tri([xx, Y3, z0 - 1], [xx, Y3, z1], [xx, ytop, z0 - 1], col, Y3)
-    }
-  }
+  altar(p, A0)
   // ---- 宰牲處（祭壇北邊）：地上的環、短柱與橫樑上的鉤子、大理石桌 ----
   for (let i = 0; i < 4; i++)
     for (let j = 0; j < 6; j++) bz.box(A0 - 8 * C + i * 5 * C, Y3, -18 * C - j * 3.2 * C, 0.5, 0.06, 0.5, '#5a4a3a')
@@ -868,6 +842,145 @@ function courts(p: Parts) {
 
   // ---- H-3 殿 ----
   temple(p)
+}
+
+/**
+ * 燔祭壇（米多特 3:1–4；塔米德 2）：
+ * - 底座（yesod）高 1 肘、往內收 1 肘：只沿北面與西面整條，南面與東面各只佔 1 肘（3:1）。
+ * - 圍台（sovev）：再升 5 肘、收 1 肘，祭司在這一圈窄台上彈血；壇身中間圍一道紅線，分上下的血（3:1）。
+ * - 上段 28 肘見方再升 3 肘到壇頂；四角各一肘見方、一肘高的角（總高 10 肘）；角內一肘是祭司走道，中間 24 肘是火的地方。
+ * - 西南角有兩個細孔讓血與奠酒流到底座（3:2），角上兩個銀碗（住棚 4:9，奠水與奠酒）。
+ * - 南邊斜坡 32 × 16 肘（3:3）；壇與斜坡都用伯哈基琳谷沒有被鐵碰過的整塊石頭，一年刷兩次石灰（3:4）。
+ * - 壇頂：東邊的大柴堆（maarakha gedola）、西南的燒香炭火堆、中間的灰堆（tapuach；塔米德 2:2–5）。
+ */
+function altar(p: Parts, A0: number) {
+  const al = p.get('altar')
+  const ash = p.get('ash')
+  const sv = p.get('silver')
+  const wd = p.get('wood')
+  const H = (n: number) => Y3 + n * C
+  const LIME = '#f1ece2'
+  const LIME2 = '#ebe4d6'
+  const SOOT = '#cfc6b6'
+  // 底座：北面、西面整條；南、東各一肘
+  const yesod: [number, number, number, number][] = [
+    [-16, -16, 16, -15], // 北（x0, z0, x1, z1；肘，相對壇心）
+    [-16, -15, -15, 16], // 西
+    [-15, 15, -14, 16], // 南（只一肘）
+    [15, -15, 16, -14], // 東（只一肘）
+  ]
+  for (const [x0, z0, x1, z1] of yesod) {
+    const cxm = A0 + ((x0 + x1) / 2) * C
+    const czm = ((z0 + z1) / 2) * C
+    al.box(cxm, Y3, czm, (x1 - x0) * C, C, (z1 - z0) * C, LIME2)
+    p.box([cxm, H(0.5), czm], [((x1 - x0) / 2) * C, C / 2, ((z1 - z0) / 2) * C])
+  }
+  // 下段（到圍台）30 × 30，高 6 肘；底下一層略寬的石灰線
+  al.box(A0, Y3, 0, 30 * C, 6 * C, 30 * C, LIME)
+  p.box([A0, H(3), 0], [15 * C, 3 * C, 15 * C])
+  // 紅線（壇身的正中，5 肘高）
+  al.box(A0, H(5) - 0.08, 0, 30 * C + 0.05, 0.16, 30 * C + 0.05, '#8a2c22')
+  // 圍台的石邊（一圈略突出的壓頂石）
+  al.box(A0, H(6) - 0.12, 0, 30 * C + 0.12, 0.12, 30 * C + 0.12, LIME2)
+  // 上段 28 × 28，再升 3 肘；越往上越被煙燻
+  al.box(A0, H(6), 0, 28 * C, 2 * C, 28 * C, LIME2)
+  al.box(A0, H(8), 0, 28 * C, C, 28 * C, SOOT)
+  p.box([A0, H(7.5), 0], [14 * C, 1.5 * C, 14 * C])
+  // 四角的角：一肘見方、一肘高，頂上略收（粗石堆成）
+  for (const [sx, sz] of [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ]) {
+    const hx = A0 + sx * 13.5 * C
+    const hz = sz * 13.5 * C
+    al.box(hx, H(9), hz, C, 0.7 * C, C, SOOT)
+    al.box(hx, H(9.7), hz, 0.8 * C, 0.3 * C, 0.8 * C, '#c4baa8')
+    p.box([hx, H(9.5), hz], [C / 2, C / 2, C / 2])
+  }
+  // 西南角：角上兩個銀碗（東邊的盛酒、西邊的盛水；住棚 4:9），角下兩個細孔
+  {
+    const hx = A0 - 12.4 * C
+    const hz = 12.4 * C
+    for (const [dx, r] of [
+      [-0.35, 0.2],
+      [0.35, 0.17],
+    ] as const) {
+      sv.cyl(hx + dx, H(9), hz, r * 0.7, 0.06, '#d9dadc', 12, r * 0.7)
+      sv.cyl(hx + dx, H(9) + 0.06, hz, r * 0.75, 0.2, '#e4e5e7', 12, r)
+      ash.cyl(hx + dx, H(9) + 0.2, hz, r * 0.85, 0.01, '#2a1410', 12, r * 0.85)
+    }
+    for (const dz of [-0.3, 0.3]) ash.box(A0 - 15 * C - 0.02, H(1) + 0.15, 14.4 * C + dz, 0.04, 0.1, 0.1, '#1a1410')
+  }
+  // 南邊的斜坡：32 肘長、16 肘寬，從院子地面升到壇頂（9 肘）
+  {
+    const z0 = 14 * C // 斜坡頂接到上段的南面
+    const z1 = 16 * C + 32 * C
+    const hw = 8 * C
+    const ytop = H(9)
+    const col = al.color(LIME2)
+    const L = z1 - z0
+    const n = [0, L, ytop - Y3]
+    const nl = Math.hypot(n[1], n[2])
+    al.quad([A0 - hw, Y3, z1], [A0 + hw, Y3, z1], [A0 + hw, ytop, z0], [A0 - hw, ytop, z0], [0, n[1] / nl, n[2] / nl], col, Y3)
+    for (const sx of [-1, 1]) {
+      const xx = A0 + sx * hw
+      if (sx > 0) al.tri([xx, Y3, z1], [xx, Y3, z0], [xx, ytop, z0], col, Y3)
+      else al.tri([xx, Y3, z0], [xx, Y3, z1], [xx, ytop, z0], col, Y3)
+    }
+    // 斜坡兩側的矮護邊（推測）與坡面上的橫向防滑石條（坡面撒鹽防滑，塔米德 2:2 等；石條為推測）
+    for (let i = 1; i < 16; i++) {
+      const t = i / 16
+      const zz = z1 - (z1 - z0) * t
+      const yy = Y3 + (ytop - Y3) * t
+      al.box(A0, yy - 0.02, zz, 2 * hw - 0.3, 0.05, 0.12, '#e2dacb')
+    }
+    // 碰撞：一塊貼齊坡面的斜板（rx：+z 往下）
+    const ang = Math.atan2(ytop - Y3, L)
+    const len = Math.hypot(L, ytop - Y3)
+    const th = 0.6
+    const mz = (z0 + z1) / 2
+    const my = (Y3 + ytop) / 2
+    p.box([A0, my - (Math.cos(ang) * th) / 2, mz - (Math.sin(ang) * th) / 2], [hw, th / 2, len / 2], 0, ang)
+    // 斜坡下面實心（側面以下）
+    p.box([A0, Y3 + (ytop - Y3) * 0.25, z0 + L * 0.75], [hw, (ytop - Y3) * 0.25, L * 0.25 - 0.3])
+  }
+  // 壇頂：中間的灰堆（蘋果形），四周的走道
+  ash.dome(A0 - 1 * C, H(9), 0, 2.2, '#6d6660', 14, 5, 0.55)
+  ash.dome(A0 - 1 * C + 1.2, H(9), 0.9, 1.2, '#8a837a', 10, 4, 0.5)
+  // 東邊的大柴堆：無花果木、核桃木、松木（塔米德 2:3），井字交疊
+  const logs = (x: number, z: number, w: number, layers: number, n: number, r: number) => {
+    for (let L = 0; L < layers; L++) {
+      const alongX = L % 2 === 0
+      for (let i = 0; i < n; i++) {
+        const o = (i - (n - 1) / 2) * (w / n)
+        const cxl = alongX ? x : x + o
+        const czl = alongX ? z + o : z
+        const y = H(9) + r + L * r * 1.85
+        const len = w * (0.9 + ((i * 7 + L * 3) % 5) * 0.04)
+        const tone = ['#5a3e26', '#6b4a2e', '#4a3220', '#7a5634'][(i + L) % 4]
+        // 一根原木：八角柱，沿 x 或 z 放
+        const seg = 7
+        const col = wd.color(tone)
+        for (let k = 0; k < seg; k++) {
+          const a0 = (k / seg) * Math.PI * 2
+          const a1 = ((k + 1) / seg) * Math.PI * 2
+          const am = (a0 + a1) / 2
+          const P = (a: number, s2: number) => (alongX ? [cxl + s2 * len / 2, y + Math.sin(a) * r, czl + Math.cos(a) * r] : [cxl + Math.cos(a) * r, y + Math.sin(a) * r, czl + s2 * len / 2])
+          const nn = alongX ? [0, Math.sin(am), Math.cos(am)] : [Math.cos(am), Math.sin(am), 0]
+          if (alongX) wd.quad(P(a0, -1), P(a0, 1), P(a1, 1), P(a1, -1), nn, col, H(9))
+          else wd.quad(P(a1, -1), P(a1, 1), P(a0, 1), P(a0, -1), nn, col, H(9))
+        }
+      }
+    }
+  }
+  logs(A0 + 6 * C, 0, 4.2, 4, 6, 0.13)
+  // 西南：燒香用的炭火堆（第二堆）
+  logs(A0 - 6 * C, 6 * C, 1.6, 3, 4, 0.09)
+  // 壇頂地面的灰燼與炭
+  ash.box(A0 + 6 * C, H(9), 0, 5, 0.04, 5, '#3a3430')
+  ash.box(A0 - 6 * C, H(9), 6 * C, 2, 0.03, 2, '#3a3430')
 }
 
 /** 門樓：門洞兩側的高塔、頂上的線腳（rot = 0 時正面朝 z） */
