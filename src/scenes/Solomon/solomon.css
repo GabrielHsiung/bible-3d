@@ -22,7 +22,18 @@
 .sl-goal .done { color: var(--ink-dim); text-decoration: line-through; text-decoration-color: rgba(255, 240, 210, .4); }
 .sl-card .verses p { font-size: calc(14px * var(--cap, 1)); }
 .sl-hint { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 4px); }
+.sl-ded {
+  position: fixed; left: 50%; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 10px); transform: translateX(-50%); z-index: 3;
+  width: min(86vw, 640px); text-align: center; pointer-events: none; color: var(--ink);
+  background: linear-gradient(180deg, rgba(20, 14, 8, 0), rgba(20, 14, 8, 0.55) 30%, rgba(20, 14, 8, 0.55)); border-radius: 12px; padding: 14px 18px 10px;
+  animation: fadein .8s ease both; text-shadow: 0 1px 8px rgba(0, 0, 0, .6);
+}
+.sl-ded-text { font-family: var(--serif); font-size: calc(15px * var(--cap, 1)); line-height: 1.75; letter-spacing: .04em; }
+.sl-ded.big .sl-ded-text { font-size: calc(24px * var(--cap, 1)); color: var(--gold); letter-spacing: .14em; }
+.sl-ded-ref { font-size: calc(11.5px * var(--cap, 1)); color: var(--ink-dim); margin-top: 4px; letter-spacing: .1em; }
 @media (pointer: coarse), (max-width: 640px) {
+  .sl-ded { bottom: 150px; width: 92vw; }
+  .sl-ded.big .sl-ded-text { font-size: calc(19px * var(--cap, 1)); }
   .sl-card { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 56px); left: 12px; width: min(76vw, 360px); max-height: 46vh; }
   .sl-goal { display: none; }
   .sl-hint { bottom: 150px; }

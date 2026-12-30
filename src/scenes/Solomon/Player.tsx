@@ -24,6 +24,18 @@ const angDiff = (a: number, b: number) => {
   return d
 }
 
+/** 截圖用的自由鏡頭：window.__solomonCam([x,y,z],[lx,ly,lz])；傳 null 還原 */
+const debugCam: { pos: [number, number, number]; look: [number, number, number] } = { pos: [0, 0, 0], look: [0, 0, 0] }
+let debugCamOn = false
+if (typeof window !== 'undefined')
+  (window as unknown as Record<string, unknown>).__solomonCam = (pos: [number, number, number] | null, look?: [number, number, number]) => {
+    debugCamOn = !!pos
+    if (pos) {
+      debugCam.pos = pos
+      debugCam.look = look ?? [0, 0, 0]
+    }
+  }
+
 export function areaOf(x: number, y: number, z: number): string {
   if (y > TY - 0.3 && x > cx(1) && x < cx(40) && Math.abs(z) < cz(T.half)) return '聖所'
   if (y > TY - 0.3 && x >= cx(40) && x < cx(T.porch[1] + 3) && Math.abs(z) < cz(T.half + 4)) return '殿前的廊子'
@@ -92,6 +104,11 @@ export function SolomonPlayer({ background }: { background: boolean }) {
     if (!b || !c) return
     const s = st.current
     const cam = state.camera as THREE.PerspectiveCamera
+    if (debugCamOn) {
+      cam.position.set(...debugCam.pos)
+      cam.lookAt(...debugCam.look)
+      return
+    }
     const p = b.translation()
 
     // ---- 主選單背景：繞著聖殿慢慢空拍 ----

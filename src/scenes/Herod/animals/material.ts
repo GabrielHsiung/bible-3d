@@ -16,12 +16,14 @@ uniform vec3 uTail;
 uniform vec3 uWing;
 uniform vec3 uEar;
 uniform float uBird;
+uniform vec4 uKnee;  // 前膝 y,z、後飛節 y,z
 mat3 aniR; vec3 aniP;
+mat3 aniR2; vec3 aniK; float aniBob;
 mat3 rX(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,c); }
 mat3 rY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
 mat3 rZ(float a){ float c=cos(a), s=sin(a); return mat3(c,s,0., -s,c,0., 0.,0.,1.); }
 void animCompute(){
-  aniR = mat3(1.); aniP = vec3(0.);
+  aniR = mat3(1.); aniP = vec3(0.); aniR2 = mat3(1.); aniK = vec3(0.); aniBob = 0.0;
   float ph = aAnim.x, walk = aAnim.y, graze = aAnim.z, sd = aAnim.w;
   float t = uTime + sd * 37.0;
   if (uBird > 0.5) {
@@ -39,14 +41,29 @@ void animCompute(){
     }
     return;
   }
+  // 走路時身體上下起伏（每步一次）與些微左右晃
+  aniBob = walk * (0.5 + 0.5 * cos(ph * 2.0)) * uLeg.x * 0.018;
   if (aPart > 0.5 && aPart < 4.5) {
     bool front = aPart < 2.5;
-    float side = (aPart == 1.0 || aPart == 4.0) ? 0.0 : 3.14159;
-    float a = sin(ph + side) * uLeg.w * walk;
-    // 低頭吃草時前腳略往前撐
+    // 四拍的側對步（牛羊的慢步）：左後 → 左前 → 右後 → 右前，各差四分之一週期
+    float off = aPart == 3.0 ? 0.0 : aPart == 1.0 ? 1.5708 : aPart == 4.0 ? 3.14159 : 4.71239;
+    float s = ph + off;
+    float a = sin(s) * uLeg.w * walk;
+    // 擺動期（腳往前送、sin 遞減）抬腳：前腳腕往後折、後飛節往前折；支撐期伸直
+    float lift = max(0.0, -cos(s));
+    lift = lift * lift * walk;
     a += front ? -0.12 * graze : 0.0;
     aniP = vec3(0.0, uLeg.x, front ? uLeg.y : uLeg.z);
     aniR = rX(a);
+    vec2 k = front ? uKnee.xy : uKnee.zw;
+    if (k.x > 0.0) {
+      float w = smoothstep(k.x + 0.06 * uLeg.x, k.x - 0.06 * uLeg.x, position.y);
+      float bend = (front ? 1.25 : -0.85) * lift * w;
+      // 支撐期剛著地時，前腳腕微微往前頂（膝蓋鎖直的樣子）
+      bend += front ? -0.06 * walk * max(0.0, cos(s)) * w : 0.0;
+      aniK = vec3(0.0, k.x, k.y);
+      aniR2 = rX(bend);
+    }
   } else if (aPart > 4.5 && aPart < 5.5) {
     // 脖子與頭：吃草時低頭（嚼的時候輕輕上下）、站著時偶爾轉頭、走路時點頭
     float look = sin(t * 0.23) * 0.45 * (1.0 - graze) * (1.0 - walk);
@@ -86,13 +103,14 @@ export function animalMaterials(kind: AnimalKind): AnimalMaterials {
     uWing: { value: new THREE.Vector3(...r.wing) },
     uEar: { value: new THREE.Vector3(...r.ear) },
     uBird: { value: kind === 'dove' ? 1 : 0 },
+    uKnee: { value: new THREE.Vector4(...r.knee) },
   }
   const patch = (shader: THREE.WebGLProgramParametersWithUniforms, normals: boolean) => {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = HEAD + shader.vertexShader
     if (normals) {
-      shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  animCompute();\n  objectNormal = aniR * objectNormal;')
-      shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = aniR * (transformed - aniP) + aniP;')
+      shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  animCompute();\n  objectNormal = aniR * (aniR2 * objectNormal);')
+      shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = aniR2 * (transformed - aniK) + aniK;\n  transformed = aniR * (transformed - aniP) + aniP;\n  transformed.y += aniBob;')
     } else {
       shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  animCompute();\n  transformed = aniR * (transformed - aniP) + aniP;')
     }

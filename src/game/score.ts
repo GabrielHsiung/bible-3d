@@ -5,6 +5,7 @@
  *   第 3 章依進度在「榮光」（明亮的利地亞和聲）與「贖罪日」（低沉的小調）之間切換。
  * - 加利利：湖邊清晨的米索利地亞與手鼓；耶路撒冷時空綜觀：緩慢的小調合唱。
  * - 雲柱火柱：場景依時刻與拔營進度呼叫 setSceneMood()（白日／曠野夜火／起行）；沒有呼叫時用白日。
+ * - 所羅門聖殿：獻殿的號與鈸（代下 5:12–13）；希律聖殿：節期朝聖、上行之詩。
  * - 過場：載入畫面淡出、進遊戲淡入；換主題先淡出再換調；故事運鏡時合唱鋪底升起。
  * 由 src/ui/Shell.tsx 匯入一次即生效。故事引擎用動態載入，避免主程式包含故事模組。
  */
@@ -52,6 +53,8 @@ function pickTheme(): ThemeId {
   if (scene === 'galilee') return 'galilee'
   if (scene === 'jerusalem') return 'jerusalem'
   if (scene === 'pillar') return PILLAR_THEME[pillarMood]
+  if (scene === 'solomon') return 'dedication'
+  if (scene === 'herod') return 'ascents'
   if (scene === 'tabernacle' && mode === 'chapter') {
     if (chapter === 1) return 'dawn'
     if (chapter === 2) return 'offering'
