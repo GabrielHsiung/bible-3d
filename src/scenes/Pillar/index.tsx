@@ -26,6 +26,7 @@ import { ClockDriver, Lights, Sky } from './sky'
 import { MARCH_END, clock, resetClock, shotCam, usePillar, type Journey } from './state'
 import { CineCam, FoldingTabernacle, Ground, JourneyDriver, skipJourney, startJourney } from './world'
 import { stopRoar } from './audio'
+import { setSceneMood, type SceneMood } from '../../game/score'
 
 const NO_FX = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nofx')
 const DPR: Record<Quality, number> = { high: 1.75, medium: 1.25, low: 1 }
@@ -44,6 +45,23 @@ function ManualQuality() {
   const quality = useStore((s) => s.quality)
   const setDpr = useThree((s) => s.setDpr)
   useEffect(() => setDpr(Math.min(window.devicePixelRatio || 1, DPR[quality])), [quality, setDpr])
+  return null
+}
+
+/** 配樂：白日／曠野夜火／起行（src/game/score.ts 依此切換主題；有遲滯，黃昏不會來回跳） */
+function MoodDriver() {
+  const mood = useRef<SceneMood>('day')
+  useFrame(() => {
+    const j = usePillar.getState().journey
+    let m: SceneMood = mood.current
+    if (j === 'lift' || j === 'strike' || j === 'march') m = 'march'
+    else if (clock.fire > 0.55) m = 'night'
+    else if (clock.fire < 0.35) m = 'day'
+    else if (m === 'march') m = clock.fire > 0.45 ? 'night' : 'day'
+    if (m !== mood.current) mood.current = m
+    setSceneMood(m)
+  })
+  useEffect(() => () => setSceneMood('day'), [])
   return null
 }
 
@@ -197,6 +215,7 @@ export default function PillarScene({ paused, background, onReady }: SceneProps)
           <AudioDriver C={C} />
           {autoQ ? <QualityManager /> : <ManualQuality />}
           {!NO_FX && <Effects />}
+          <MoodDriver />
           <ReadySignal onReady={onReady} />
           <InfoHook />
         </Suspense>

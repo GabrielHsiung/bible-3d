@@ -4,6 +4,7 @@
  * - 會幕：自由探索與主選單是原本的曠野配樂；第 1 章「清晨的院子」、第 2 章「A 弗里吉亞的行進」、
  *   第 3 章依進度在「榮光」（明亮的利地亞和聲）與「贖罪日」（低沉的小調）之間切換。
  * - 加利利：湖邊清晨的米索利地亞與手鼓；耶路撒冷時空綜觀：緩慢的小調合唱。
+ * - 雲柱火柱：場景依時刻與拔營進度呼叫 setSceneMood()（白日／曠野夜火／起行）；沒有呼叫時用白日。
  * - 過場：載入畫面淡出、進遊戲淡入；換主題先淡出再換調；故事運鏡時合唱鋪底升起。
  * 由 src/ui/Shell.tsx 匯入一次即生效。故事引擎用動態載入，避免主程式包含故事模組。
  */
@@ -19,6 +20,16 @@ type StoryLike = {
 }
 
 let story: StoryLike | null = null
+
+/** 場景自己回報的時刻／情境（目前只有雲柱火柱用；換場景時不清除，只在 pillar 場景讀） */
+export type SceneMood = 'day' | 'night' | 'march'
+let pillarMood: SceneMood = 'day'
+const PILLAR_THEME: Record<SceneMood, ThemeId> = { day: 'pillarDay', night: 'pillarNight', march: 'pillarMarch' }
+export function setSceneMood(m: SceneMood) {
+  if (m === pillarMood) return
+  pillarMood = m
+  update()
+}
 let storyHooked = false
 
 /** 第 3 章：榮光（立會幕、雲彩、火柱、結尾）或贖罪日 */
@@ -40,6 +51,7 @@ function pickTheme(): ThemeId {
   const chapter = L && L.stage !== 'in' ? L.chapter : sh.inGame ? sh.chapter : undefined
   if (scene === 'galilee') return 'galilee'
   if (scene === 'jerusalem') return 'jerusalem'
+  if (scene === 'pillar') return PILLAR_THEME[pillarMood]
   if (scene === 'tabernacle' && mode === 'chapter') {
     if (chapter === 1) return 'dawn'
     if (chapter === 2) return 'offering'

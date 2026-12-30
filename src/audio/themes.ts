@@ -2,7 +2,7 @@
  * D-3 章節專屬配樂：每個主題是同一套程序樂器（基尼琴、笛、低音持續音、合唱 pad、手鼓）的不同調式與配器。
  * 換主題時 Music.setTheme() 會先淡出、換調、再淡入。全部程序合成，不使用音檔。
  */
-export type ThemeId = 'camp' | 'dawn' | 'offering' | 'glory' | 'atonement' | 'galilee' | 'jerusalem'
+export type ThemeId = 'camp' | 'dawn' | 'offering' | 'glory' | 'atonement' | 'galilee' | 'jerusalem' | 'pillarDay' | 'pillarNight' | 'pillarMarch'
 
 export interface Theme {
   id: ThemeId
@@ -210,5 +210,86 @@ export const THEMES: Record<ThemeId, Theme> = {
       [-10, -5, -3, 0],
     ],
     vowel: 'oh',
+  },
+  /** 雲柱火柱・白日：雲彩遮蓋帳幕的白天，E 弗里吉亞屬調式，開闊的笛聲與長持續音、少量合唱 */
+  pillarDay: {
+    ...CAMP,
+    id: 'pillarDay',
+    name: '雲柱火柱・雲彩遮蓋的白日（E 弗里吉亞屬調式）',
+    scale: PHRYGIAN_DOM,
+    root: 52,
+    tempo: 1.08,
+    kinnor: 0.8,
+    flute: 1.15,
+    pad: 0.22,
+    drone: 0.9,
+    droneCut: 520,
+    bright: 4600,
+    register: 0,
+    strum: 0.2,
+    bells: 0.08,
+    rest: 1.15,
+    fluteGap: [14, 30],
+    chords: [
+      [-7, -3, 0, 2],
+      [-7, -2, 1, 4],
+      [-5, -3, 0, 2],
+    ],
+    vowel: 'oh',
+  },
+  /** 曠野夜火：夜裡整根火柱照亮營地。B 弗里吉亞、低沉的持續音與合唱「oo」，稀疏的琴聲、像火星的高音鐘聲 */
+  pillarNight: {
+    ...CAMP,
+    id: 'pillarNight',
+    name: '曠野夜火（B 弗里吉亞）',
+    scale: PHRYGIAN,
+    root: 47,
+    tempo: 1.35,
+    kinnor: 0.6,
+    flute: 0.35,
+    pad: 0.62,
+    drone: 1.35,
+    droneCut: 300,
+    bright: 2600,
+    register: -2,
+    strum: 0.1,
+    bells: 0.35,
+    rest: 1.8,
+    fluteGap: [45, 80],
+    chords: [
+      [-7, -3, 0, 4],
+      [-7, -4, -1, 2],
+      [-8, -5, -1, 1],
+      [-7, -3, 0, 2],
+    ],
+    vowel: 'oo',
+  },
+  /** 起行（民 10）：銀號之後跟著雲柱走，D 弗里吉亞屬調式、穩定的行進手鼓 */
+  pillarMarch: {
+    ...CAMP,
+    id: 'pillarMarch',
+    name: '雲柱火柱・按著次序起行（D 弗里吉亞屬調式）',
+    scale: PHRYGIAN_DOM,
+    root: 50,
+    tempo: 0.82,
+    kinnor: 0.95,
+    flute: 0.8,
+    pad: 0.28,
+    drone: 1,
+    drum: 0.75,
+    droneCut: 460,
+    bright: 4200,
+    register: 0,
+    strum: 0.38,
+    bells: 0.05,
+    rest: 0.8,
+    fluteGap: [20, 40],
+    chords: [
+      [-7, -3, 0, 2],
+      [-7, -2, 1, 3],
+      [-5, -2, 0, 3],
+    ],
+    vowel: 'ah',
+    drumPattern: [1, 0, 0.5, 0, 0.9, 0, 0.5, 0.3],
   },
 }
