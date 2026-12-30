@@ -139,7 +139,7 @@ function makeNoise(): THREE.Data3DTexture {
 
 /* ---------------- 共用：柱子的半徑與陰影（GLSL） ---------------- */
 const RADIUS_GLSL = /* glsl */ `
-float pillarRadius(float y){ return 27.0 + max(y, 0.0) * 0.03 + 24.0 * smoothstep(420.0, 700.0, y) + 100.0 * smoothstep(${(PILLAR_H - 150).toFixed(1)}, ${(PILLAR_H - 60).toFixed(1)}, y); }
+float pillarRadius(float y){ return 27.0 + max(y, 0.0) * 0.03 + 24.0 * smoothstep(420.0, 700.0, y) + 105.0 * pow(smoothstep(${(PILLAR_H - 280).toFixed(1)}, ${(PILLAR_H - 30).toFixed(1)}, y), 2.0); }
 `
 /** 陰影：uPS = (太陽方向, 強度)；uPC = (中心 x, 升高, 遮蓋, 中心 z) */
 export const SHADOW_GLSL = /* glsl */ `
@@ -283,7 +283,7 @@ function makeBlue(): THREE.DataTexture {
  * 畫法（為了近看沒有顆粒）：
  * 1. 光線步進畫到「半解析度」的 render target（HalfFloat RGBA，預乘 alpha），步進起點用藍噪聲＋每幀黃金比例位移抖動；
  * 2. 同一個 shader 裡做時間重投影：用這條光線的「加權平均深度」算出世界座標，投影到上一幀的畫面取歷史值，
- *    寬鬆夾值後指數混合（白天 0.08、火柱 0.16；畫面移動大時提高目前幀的比重；鏡頭跳動或首幀時不用歷史）；
+ *    寬鬆夾值後指數混合（白天 0.08、火柱 0.12；畫面移動大時提高目前幀的比重；鏡頭跳動或首幀時不用歷史）；
  * 3. 主場景裡的包圍網格只負責合成：以 4 點平滑上採樣到全解析度（場景的深度測試仍是全解析度，人與帳棚的邊是銳利的）。
  */
 const vert = /* glsl */ `
@@ -307,7 +307,7 @@ varying vec3 vWorld;
 #define H ${PILLAR_H.toFixed(1)}
 ${RADIUS_GLSL}
 
-float lo0, hi0, fl0;
+float lo0, hi0, fl0, anv;
 float dens(vec3 p, out float core){
   vec3 rp = p - uCenter;
   float y = rp.y - uLift;
@@ -316,6 +316,9 @@ float dens(vec3 p, out float core){
   float colB = 1.0 - r / Ry;
   // 底部收窄；頂部是一片寬而扁的雲砧（上緣平）
   colB -= (1.0 - smoothstep(16.0, 42.0, y)) * 1.3 + smoothstep(H - 40.0, H + 22.0, y) * 1.6;
+  // 雲砧：比柱身厚實（不要變成一片稀疏的碎雲）
+  anv = smoothstep(H - 170.0, H - 90.0, y);
+  colB += anv * 0.2 * clamp(colB + 0.4, 0.0, 1.0);
   vec3 q = (rp - vec3(0.0, 25.0 + uLift, 0.0)) / vec3(44.0, 19.0, 34.0);
   float covB = (1.0 - length(q)) * 1.35 - (1.0 - uCover) * 1.8;
   float b = max(colB, covB);
@@ -332,14 +335,14 @@ float dens(vec3 p, out float core){
     // 火舌：垂直拉長、快速往上竄的高頻噪聲（兩層不同速度）
     vec3 fp = vec3(rp.x, y, rp.z);
     fl0 = texture(uNoise, vec3(fp.x / 19.0, (fp.y - uTime * 26.0) / 62.0, fp.z / 19.0)).g * 0.6
-        + texture(uNoise, vec3(fp.x / 12.0 + 0.31, (fp.y - uTime * 40.0) / 30.0, fp.z / 12.0 + 0.57)).r * 0.4;
+        + texture(uNoise, vec3(fp.x / 12.0 + 0.31, (fp.y - uTime * 40.0) / 30.0, fp.z / 12.0 + 0.57)).r * 0.25 + 0.075;
     // 邊緣被火舌撕開
-    d += (fl0 - 0.5) * 0.7 * uFire * (1.0 - clamp(b * 2.2, 0.0, 1.0));
+    d += (fl0 - 0.5) * 0.5 * uFire * (1.0 - clamp(b * 2.2, 0.0, 1.0));
   }
   if (d <= 0.0) return 0.0;
 #ifdef DETAIL
   hi0 = texture(uNoise, np * (1.0 / 31.0) + vec3(0.0, uTime * 0.012, 0.0)).g;
-  d -= (1.0 - hi0) * 0.36 * (1.0 - clamp(d * 2.0, 0.0, 1.0));
+  d -= (1.0 - hi0) * 0.36 * (1.0 - 0.7 * anv) * (1.0 - clamp(d * 2.0, 0.0, 1.0));
 #else
   hi0 = 0.5;
 #endif
@@ -446,9 +449,9 @@ void main(){
         float silver = pow(max(cosT, 0.0), 5.0) * (1.0 - smoothstep(0.0, 0.45, d)) * (0.3 + 0.7 * sh);
         S = (uSunCol * (sh * phase * 3.0 + silver * 4.0) + amb) * uDay;
         // 黃昏：上面還是雲的地方被下面的火照亮
-        S += vec3(1.6, 0.55, 0.14) * uFire * 1.1 * exp(-max(yRel - lvl, 0.0) / 150.0) * (0.4 + 0.6 * (1.0 - d));
+        S += vec3(1.6, 0.5, 0.12) * uFire * 0.6 * exp(-max(yRel - lvl, 0.0) / 90.0) * (0.4 + 0.6 * (1.0 - d));
         // 前緣的亮帶
-        S += vec3(5.0, 1.5, 0.25) * frontK * exp(-pow((yRel - lvl + 40.0) / 38.0, 2.0)) * (0.4 + 0.6 * fl);
+        S += vec3(2.6, 0.7, 0.1) * frontK * exp(-pow((yRel - lvl + 40.0) / 28.0, 2.0)) * (0.3 + 0.7 * fl);
       }
       // ---- 火：溫度場（中心白黃、外圍暗紅），內部有往上竄的火舌與暗的煙道 ----
       if (fm > 0.001){
@@ -684,7 +687,7 @@ export function CloudPass() {
     pillarUniforms.uRes.value.set(w, h)
     pillarUniforms.uHist.value = b.texture
     pillarUniforms.uFrame.value = pass.frame++ % 4096
-    pillarUniforms.uBlend.value = THREE.MathUtils.lerp(0.08, 0.16, clock.fire)
+    pillarUniforms.uBlend.value = THREE.MathUtils.lerp(0.08, 0.12, clock.fire)
     const prevTarget = gl.getRenderTarget()
     const prevAuto = gl.autoClear
     gl.getClearColor(clear)

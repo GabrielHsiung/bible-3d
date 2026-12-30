@@ -44,8 +44,10 @@ class Rays extends Effect {
       uniform vec2 uLight; uniform float uStr; uniform vec3 uTint; uniform float uThr;
       void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor){
         if (uStr < 0.001) { outputColor = inputColor; return; }
-        vec2 d = (uLight - uv) * (0.92 / float(${n}));
-        float j = fract(sin(dot(uv * 913.0, vec2(12.9898, 78.233))) * 43758.5453);
+        // 步距縮短、抖動用交錯梯度噪聲（原本的 sin 雜湊白噪聲在近看時是一片顆粒）
+        vec2 d = (uLight - uv) * (0.5 / float(${n}));
+        float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        j = 0.5 + (j - 0.5) * 0.6;
         vec2 p = uv + d * j;
         float decay = 1.0;
         vec3 acc = vec3(0.0);
@@ -54,9 +56,9 @@ class Rays extends Effect {
           vec3 s = texture2D(inputBuffer, clamp(p, 0.001, 0.999)).rgb;
           float l = max(max(s.r, s.g), s.b);
           acc += s * smoothstep(uThr, uThr * 2.5, l) * decay;
-          decay *= 0.955;
+          decay *= 0.93;
         }
-        outputColor = vec4(inputColor.rgb + acc * uTint * (uStr / float(${n})), inputColor.a);
+        outputColor = vec4(inputColor.rgb + acc * uTint * (uStr * 1.4 / float(${n})), inputColor.a);
       }`,
       { uniforms: new Map<string, THREE.Uniform>([['uLight', new THREE.Uniform(new THREE.Vector2(0.5, 0.5))], ['uStr', new THREE.Uniform(0)], ['uTint', new THREE.Uniform(new THREE.Color(1, 1, 1))], ['uThr', new THREE.Uniform(1.5)]]), attributes: EffectAttribute.CONVOLUTION },
     )
@@ -158,14 +160,14 @@ function GradeFx({ n }: { n: number }) {
       tmp.project(camera)
       str = night * 0.45 * THREE.MathUtils.smoothstep(facing, 0.1, 0.5)
       tint.setRGB(1.0, 0.62, 0.32)
-      rays.uniforms.get('uThr')!.value = 3.0
+      rays.uniforms.get('uThr')!.value = 3.5
     } else {
       tmp.set(clock.sun[0], clock.sun[1], clock.sun[2]).multiplyScalar(5000).add(camera.position)
       const facing = fwd.dot(tmp.clone().sub(camera.position).normalize())
       tmp.project(camera)
       str = clock.day * 0.6 * THREE.MathUtils.smoothstep(facing, 0.3, 0.75) * (clock.sun[1] > 0 ? 1 : 0)
       tint.setRGB(1.0, 0.86, 0.66)
-      rays.uniforms.get('uThr')!.value = 3.5
+      rays.uniforms.get('uThr')!.value = 6.0
     }
     ;(rays.uniforms.get('uLight')!.value as THREE.Vector2).set(tmp.x * 0.5 + 0.5, tmp.y * 0.5 + 0.5)
     rays.uniforms.get('uStr')!.value = str
