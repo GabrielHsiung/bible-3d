@@ -61,7 +61,7 @@ const SIDE_V: Record<Side, { o: [number, number]; l: [number, number] }> = {
 }
 const SPACING: Record<Quality, number> = { high: 7.2, medium: 8.8, low: 11.5 }
 const FIRE_P: Record<Quality, number> = { high: 0.3, medium: 0.24, low: 0.18 }
-const PEOPLE: Record<Quality, number> = { high: 1700, medium: 1000, low: 520 }
+const PEOPLE: Record<Quality, number> = { high: 2200, medium: 1400, low: 700 }
 
 const UNDYED = ['#d2c5a8', '#c7b896', '#bcaa88', '#b09d7e', '#a38f72', '#8d7a60', '#cabd9f', '#71604c', '#5d5248', '#9b8a74', '#7e6a54', '#d8cdb5']
 const DYED = ['#3d5274', '#7a3b33', '#8f6a3a', '#5a4a6a']

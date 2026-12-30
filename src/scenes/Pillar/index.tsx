@@ -4,7 +4,7 @@
  * 百姓按次序跟著雲柱起行，雲彩停住就再安營。
  *
  * 場景模組介面：default export 收 SceneProps（src/game/scenes.ts），自己渲染 Canvas、HUD 與經文卡片。
- * 網址：?scene=pillar 直接進入；?hour=21 固定時刻（暫停時間）；
+ * 網址：?scene=pillar 直接進入；?hour=21 固定時刻（暫停時間）；?follow 起行時預設「跟著隊伍走」；
  * 截圖：window.__pillarShot(pos, look)、__pillarHour(h)、__pillarJourney(stage, t)、__pillarTotal()。
  */
 import { Suspense, useEffect, useRef, useState } from 'react'
@@ -21,11 +21,12 @@ import { Camp } from './camp'
 import { HERO_FIRE } from './layout'
 import { Effects } from './fx'
 import { PillarHUD } from './HUD'
-import { Halo, PillarCloud, ShadowPatcher } from './pillar'
+import { CloudPass, Halo, PillarCloud, ShadowPatcher } from './pillar'
 import { ClockDriver, Lights, Sky } from './sky'
-import { J_LEN, clock, resetClock, shotCam, usePillar, type Journey } from './state'
+import { MARCH_END, clock, resetClock, shotCam, usePillar, type Journey } from './state'
 import { CineCam, FoldingTabernacle, Ground, JourneyDriver, skipJourney, startJourney } from './world'
 import { stopRoar } from './audio'
+import { setSceneMood, type SceneMood } from '../../game/score'
 
 const NO_FX = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nofx')
 const DPR: Record<Quality, number> = { high: 1.75, medium: 1.25, low: 1 }
@@ -44,6 +45,23 @@ function ManualQuality() {
   const quality = useStore((s) => s.quality)
   const setDpr = useThree((s) => s.setDpr)
   useEffect(() => setDpr(Math.min(window.devicePixelRatio || 1, DPR[quality])), [quality, setDpr])
+  return null
+}
+
+/** 配樂：白日／曠野夜火／起行（src/game/score.ts 依此切換主題；有遲滯，黃昏不會來回跳） */
+function MoodDriver() {
+  const mood = useRef<SceneMood>('day')
+  useFrame(() => {
+    const j = usePillar.getState().journey
+    let m: SceneMood = mood.current
+    if (j === 'lift' || j === 'strike' || j === 'march') m = 'march'
+    else if (clock.fire > 0.55) m = 'night'
+    else if (clock.fire < 0.35) m = 'day'
+    else if (m === 'march') m = clock.fire > 0.45 ? 'night' : 'day'
+    if (m !== mood.current) mood.current = m
+    setSceneMood(m)
+  })
+  useEffect(() => () => setSceneMood('day'), [])
   return null
 }
 
@@ -70,7 +88,7 @@ function InfoHook() {
         clock.tabFold = 1
       }
       if (i >= 3) {
-        clock.march = J_LEN.march
+        clock.march = MARCH_END
         clock.cloudX = 231
       }
       clock.jt = t
@@ -133,6 +151,7 @@ export default function PillarScene({ paused, background, onReady }: SceneProps)
       const st = usePillar.getState()
       if (e.code === 'Space') st.setPlaying(!st.playing)
       if (e.code === 'KeyF') usePillar.setState({ fast: st.fast === 1 ? 6 : st.fast === 6 ? 20 : 1, playing: true })
+      if (e.code === 'KeyV') st.setFollow(!st.follow)
       if (e.code === 'KeyG') {
         if (st.journey === 'camped') startJourney()
         else skipJourney()
@@ -192,9 +211,11 @@ export default function PillarScene({ paused, background, onReady }: SceneProps)
           <ShadowPatcher />
           <JourneyDriver />
           <CineCam />
+          <CloudPass />
           <AudioDriver C={C} />
           {autoQ ? <QualityManager /> : <ManualQuality />}
           {!NO_FX && <Effects />}
+          <MoodDriver />
           <ReadySignal onReady={onReady} />
           <InfoHook />
         </Suspense>

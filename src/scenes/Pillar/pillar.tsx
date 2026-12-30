@@ -6,7 +6,8 @@
  * - 柱子在地上的陰影：解析式（太陽光線到柱軸的最近距離、遮蓋雲用橢球求交），注入到場景裡所有 MeshStandardMaterial 的直接光
  *   （包括共用的會幕材質：只在執行時加一段 onBeforeCompile，強度是 0 時沒有任何效果）。
  * - 夜間的輻射光暈（加法混合的看板）。
- * 噪聲是程序產生的 64³ 可平鋪 3D 貼圖（不載入外部檔案）。畫質：步數 high 64／medium 40／low 22，low 不做自我陰影步進。
+ * 噪聲是程序產生的 64³ 可平鋪 3D 貼圖（不載入外部檔案）。畫質：步數 high 64／medium 46／low 30、自我陰影步進 4／3／1，
+ * 畫在 0.6／0.5／0.5 倍解析度的 render target，藍噪聲抖動＋時間重投影累積（見 CloudPass）。
  */
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -138,7 +139,7 @@ function makeNoise(): THREE.Data3DTexture {
 
 /* ---------------- 共用：柱子的半徑與陰影（GLSL） ---------------- */
 const RADIUS_GLSL = /* glsl */ `
-float pillarRadius(float y){ return 27.0 + max(y, 0.0) * 0.03 + 24.0 * smoothstep(420.0, 700.0, y); }
+float pillarRadius(float y){ return 27.0 + max(y, 0.0) * 0.03 + 24.0 * smoothstep(420.0, 700.0, y) + 105.0 * pow(smoothstep(${(PILLAR_H - 280).toFixed(1)}, ${(PILLAR_H - 30).toFixed(1)}, y), 2.0); }
 `
 /** 陰影：uPS = (太陽方向, 強度)；uPC = (中心 x, 升高, 遮蓋, 中心 z) */
 export const SHADOW_GLSL = /* glsl */ `
@@ -156,7 +157,7 @@ float pillarShadow(vec3 wp){
   float d = length(g + s * L.xz);
   float R = pillarRadius(yl);
   float wob = 0.82 + 0.18 * sin(yl * 0.045 + wp.x * 0.02) * sin(yl * 0.031 - wp.z * 0.025);
-  float col = smoothstep(R * 1.08, R * 0.5 * wob, d) * smoothstep(16.0, 40.0, yl) * (1.0 - smoothstep(560.0, 690.0, yl));
+  float col = smoothstep(R * 1.08, R * 0.5 * wob, d) * smoothstep(16.0, 40.0, yl) * (1.0 - smoothstep(480.0, 560.0, yl));
   vec3 rs = vec3(44.0, 19.0, 34.0);
   vec3 o = (wp - vec3(c.x, 25.0 + uPC.y, c.y)) / rs;
   vec3 dd = L / rs;
@@ -233,7 +234,58 @@ export function ShadowPatcher() {
   return null
 }
 
+/* ---------------- 藍噪聲（逐幀抖動步進起點用） ---------------- */
+let blueTex: THREE.DataTexture | null = null
+/** 64×64 藍噪聲：從空白開始，每次把點放進「最大的空洞」（高斯能量最小處），名次就是門檻值（void-and-cluster 的填洞階段） */
+function makeBlue(): THREE.DataTexture {
+  if (blueTex) return blueTex
+  const N = 64
+  const M = N * N
+  const R = 6
+  const S = 1.9
+  const K = new Float32Array((2 * R + 1) ** 2)
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) K[(dy + R) * (2 * R + 1) + dx + R] = Math.exp(-(dx * dx + dy * dy) / (2 * S * S))
+  const E = new Float32Array(M)
+  let seed = 4242
+  for (let i = 0; i < M; i++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0
+    E[i] = (seed / 4294967296) * 1e-3
+  }
+  const on = new Uint8Array(M)
+  const out = new Uint8Array(M)
+  for (let r = 0; r < M; r++) {
+    let best = -1
+    let bv = Infinity
+    for (let i = 0; i < M; i++) if (!on[i] && E[i] < bv) {
+      bv = E[i]
+      best = i
+    }
+    on[best] = 1
+    out[best] = Math.floor((r / M) * 256)
+    const x = best % N
+    const y = (best / N) | 0
+    for (let dy = -R; dy <= R; dy++) {
+      const yy = ((y + dy + N) % N) * N
+      for (let dx = -R; dx <= R; dx++) E[yy + ((x + dx + N) % N)] += K[(dy + R) * (2 * R + 1) + dx + R]
+    }
+  }
+  const t = new THREE.DataTexture(out, N, N, THREE.RedFormat, THREE.UnsignedByteType)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.minFilter = t.magFilter = THREE.NearestFilter
+  t.unpackAlignment = 1
+  t.needsUpdate = true
+  blueTex = t
+  return t
+}
+
 /* ---------------- 體積雲（光線步進） ---------------- */
+/**
+ * 畫法（為了近看沒有顆粒）：
+ * 1. 光線步進畫到「半解析度」的 render target（HalfFloat RGBA，預乘 alpha），步進起點用藍噪聲＋每幀黃金比例位移抖動；
+ * 2. 同一個 shader 裡做時間重投影：用這條光線的「加權平均深度」算出世界座標，投影到上一幀的畫面取歷史值，
+ *    寬鬆夾值後指數混合（白天 0.08、火柱 0.12；畫面移動大時提高目前幀的比重；鏡頭跳動或首幀時不用歷史）；
+ * 3. 主場景裡的包圍網格只負責合成：以 4 點平滑上採樣到全解析度（場景的深度測試仍是全解析度，人與帳棚的邊是銳利的）。
+ */
 const vert = /* glsl */ `
 varying vec3 vWorld;
 void main(){
@@ -246,22 +298,27 @@ const frag = /* glsl */ `
 precision highp float;
 precision highp sampler3D;
 uniform sampler3D uNoise;
-uniform float uTime, uFire, uDay, uLift, uCover, uFireI, uFogD;
+uniform sampler2D uBlue, uHist;
+uniform float uTime, uFire, uDay, uLift, uCover, uFireI, uFogD, uFrame, uHistOK, uBlend;
 uniform vec3 uSun, uSunCol, uSkyCol, uGndCol, uCenter, uFogCol, uBoxMin, uBoxMax;
 uniform vec2 uRes;
+uniform mat4 uPrevVP;
 varying vec3 vWorld;
 #define H ${PILLAR_H.toFixed(1)}
-#define RB 96.0
 ${RADIUS_GLSL}
 
-float lo0, hi0;
+float lo0, hi0, fl0, anv;
 float dens(vec3 p, out float core){
   vec3 rp = p - uCenter;
   float y = rp.y - uLift;
   float r = length(rp.xz);
   float Ry = pillarRadius(y);
   float colB = 1.0 - r / Ry;
-  colB -= (1.0 - smoothstep(16.0, 42.0, y)) * 1.3 + smoothstep(590.0, H, y) * 1.3;
+  // 底部收窄；頂部是一片寬而扁的雲砧（上緣平）
+  colB -= (1.0 - smoothstep(16.0, 42.0, y)) * 1.3 + smoothstep(H - 40.0, H + 22.0, y) * 1.6;
+  // 雲砧：比柱身厚實（不要變成一片稀疏的碎雲）
+  anv = smoothstep(H - 170.0, H - 90.0, y);
+  colB += anv * 0.2 * clamp(colB + 0.4, 0.0, 1.0);
   vec3 q = (rp - vec3(0.0, 25.0 + uLift, 0.0)) / vec3(44.0, 19.0, 34.0);
   float covB = (1.0 - length(q)) * 1.35 - (1.0 - uCover) * 1.8;
   float b = max(colB, covB);
@@ -273,10 +330,19 @@ float dens(vec3 p, out float core){
   vec3 np = vec3(ca * rp.x - sa * rp.z, y - uTime * (1.1 + 5.0 * uFire), sa * rp.x + ca * rp.z);
   lo0 = texture(uNoise, np * (1.0 / 165.0)).r * 0.65 + texture(uNoise, np * (1.0 / 70.0) + vec3(0.37, 0.11, 0.73)).r * 0.35;
   float d = b + (lo0 - 0.5) * 1.3;
+  fl0 = 0.5;
+  if (uFire > 0.02) {
+    // 火舌：垂直拉長、快速往上竄的高頻噪聲（兩層不同速度）
+    vec3 fp = vec3(rp.x, y, rp.z);
+    fl0 = texture(uNoise, vec3(fp.x / 19.0, (fp.y - uTime * 26.0) / 62.0, fp.z / 19.0)).g * 0.6
+        + texture(uNoise, vec3(fp.x / 12.0 + 0.31, (fp.y - uTime * 40.0) / 30.0, fp.z / 12.0 + 0.57)).r * 0.25 + 0.075;
+    // 邊緣被火舌撕開
+    d += (fl0 - 0.5) * 0.5 * uFire * (1.0 - clamp(b * 2.2, 0.0, 1.0));
+  }
   if (d <= 0.0) return 0.0;
 #ifdef DETAIL
   hi0 = texture(uNoise, np * (1.0 / 31.0) + vec3(0.0, uTime * 0.012, 0.0)).g;
-  d -= (1.0 - hi0) * 0.36 * (1.0 - clamp(d * 2.0, 0.0, 1.0));
+  d -= (1.0 - hi0) * 0.36 * (1.0 - 0.7 * anv) * (1.0 - clamp(d * 2.0, 0.0, 1.0));
 #else
   hi0 = 0.5;
 #endif
@@ -284,36 +350,39 @@ float dens(vec3 p, out float core){
 }
 
 vec3 fireRamp(float T){
-  vec3 c = mix(vec3(0.02, 0.004, 0.002), vec3(0.9, 0.12, 0.01), smoothstep(0.12, 0.42, T));
-  c = mix(c, vec3(3.0, 0.75, 0.06), smoothstep(0.38, 0.68, T));
-  c = mix(c, vec3(5.5, 2.6, 0.55), smoothstep(0.64, 0.88, T));
-  c = mix(c, vec3(7.0, 5.2, 2.6), smoothstep(0.88, 1.0, T));
+  vec3 c = mix(vec3(0.02, 0.004, 0.002), vec3(0.8, 0.09, 0.008), smoothstep(0.08, 0.34, T));
+  c = mix(c, vec3(2.1, 0.42, 0.03), smoothstep(0.3, 0.58, T));
+  c = mix(c, vec3(3.6, 1.45, 0.22), smoothstep(0.55, 0.8, T));
+  c = mix(c, vec3(9.0, 7.0, 3.8), smoothstep(0.82, 0.98, T));
   return c;
 }
 
-float ign(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+vec2 cyl(vec3 ro, vec3 rd, float R, float y0, float y1){
+  vec2 oc = ro.xz - uCenter.xz;
+  float A = max(dot(rd.xz, rd.xz), 1e-6);
+  float B = dot(oc, rd.xz);
+  float Cc = dot(oc, oc) - R * R;
+  float disc = B * B - A * Cc;
+  if (disc < 0.0) return vec2(1e9, -1e9);
+  float sq = sqrt(disc);
+  float t0 = (-B - sq) / A;
+  float t1 = (-B + sq) / A;
+  float iy = 1.0 / (abs(rd.y) < 1e-5 ? 1e-5 : rd.y);
+  float ty0 = (y0 - ro.y) * iy;
+  float ty1 = (y1 - ro.y) * iy;
+  t0 = max(max(t0, min(ty0, ty1)), 0.0);
+  t1 = min(t1, max(ty0, ty1));
+  return t1 > t0 ? vec2(t0, t1) : vec2(1e9, -1e9);
+}
 
 void main(){
   vec3 ro = cameraPosition;
   vec3 rd = normalize(vWorld - ro);
-  // 包圍柱體
-  vec2 oc = ro.xz - uCenter.xz;
-  vec2 d2 = rd.xz;
-  float A = max(dot(d2, d2), 1e-6);
-  float B = dot(oc, d2);
-  float Cc = dot(oc, oc) - RB * RB;
-  float disc = B * B - A * Cc;
-  if (disc < 0.0) discard;
-  float sq = sqrt(disc);
-  float t0 = (-B - sq) / A;
-  float t1 = (-B + sq) / A;
-  float top = H + uLift + 60.0;
-  float iy = 1.0 / (abs(rd.y) < 1e-5 ? 1e-5 : rd.y);
-  float ty0 = (0.0 - ro.y) * iy;
-  float ty1 = (top - ro.y) * iy;
-  t0 = max(t0, min(ty0, ty1));
-  t1 = min(t1, max(ty0, ty1));
-  t0 = max(t0, 0.0);
+  // 包圍：下段窄柱＋上段雲砧的寬柱
+  vec2 ca = cyl(ro, rd, 100.0, 0.0, uLift + H - 110.0);
+  vec2 cb = cyl(ro, rd, 172.0, uLift + H - 130.0, uLift + H + 40.0);
+  float t0 = min(ca.x, cb.x);
+  float t1 = max(ca.y, cb.y);
   // 帳幕本身（不在帳幕後面畫雲）
   vec3 ib = 1.0 / rd;
   vec3 b0 = (uBoxMin - ro) * ib;
@@ -323,31 +392,36 @@ void main(){
   float tn = max(max(bn.x, bn.y), bn.z);
   float tx = min(min(bx.x, bx.y), bx.z);
   if (tx > max(tn, 0.0) && tn > 0.0) t1 = min(t1, tn);
-  if (t1 <= t0) discard;
+  if (t1 <= t0) { gl_FragColor = vec4(0.0); return; }
 
   float len = t1 - t0;
   float dt = len / float(STEPS);
-  float jit = ign(gl_FragCoord.xy);
+  // 藍噪聲＋每幀以黃金比例位移（時間累積後等於多倍步數）
+  float jit = fract(texture2D(uBlue, gl_FragCoord.xy / 64.0).r + uFrame * 0.61803398875);
   float t = t0 + dt * jit;
   float cosT = dot(rd, uSun);
   float g = 0.55;
   float hg = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * cosT, 1.5);
   float phase = mix(0.75, hg, 0.55);
   float lvl = pow(uFire, 1.7) * (H * 1.3);
+  // 黃昏：火的前緣（往上爬的一圈亮帶）
+  float frontK = smoothstep(0.02, 0.22, uFire) * (1.0 - smoothstep(0.7, 0.98, uFire));
   vec3 col = vec3(0.0);
   float trans = 1.0;
-  float tFirst = -1.0;
+  float tSum = 0.0;
+  float wSum = 0.0;
   for (int i = 0; i < STEPS * 2; i++){
     if (t > t1) break;
     vec3 p = ro + rd * t;
     float core;
     float d = dens(p, core);
     if (d > 0.002){
-      if (tFirst < 0.0) tFirst = t;
-      float lo = lo0, hi = hi0;
+      float lo = lo0, hi = hi0, fl = fl0;
       float yAbs = p.y;
-      float fm = smoothstep(lvl + 30.0, lvl - 110.0, yAbs - uLift);
-      float sigma = d * mix(0.075, 0.06, fm);
+      float yRel = yAbs - uLift;
+      float fm = smoothstep(lvl + 30.0, lvl - 110.0, yRel);
+      // 火裡面比較透（看得到裡面白黃的核心）
+      float sigma = d * mix(0.075, 0.058, fm);
       // ---- 白天：太陽與天光 ----
       vec3 S = vec3(0.0);
       if (uDay > 0.001 && fm < 0.999){
@@ -355,34 +429,45 @@ void main(){
 #if LSTEPS > 0
         for (int j = 0; j < LSTEPS; j++){
           float cj;
-          sumL += dens(p + uSun * (12.0 + 22.0 * float(j)), cj);
+          sumL += dens(p + uSun * (10.0 + 24.0 * float(j)), cj) * (4.0 / float(LSTEPS));
         }
-        float sh = exp(-sumL * 22.0 * 0.1);
+        float sh = exp(-sumL * 1.25);
         sh = mix(sh, sh * (1.0 - exp(-d * 3.0)) * 1.6, 0.35);
 #else
-        float sh = clamp(0.25 + 0.75 * (1.0 - clamp(core, 0.0, 1.0)) + (lo - 0.5) * 0.5, 0.05, 1.0);
+        float sh = clamp(0.2 + 0.8 * (1.0 - clamp(core, 0.0, 1.0)) + (lo - 0.5) * 0.5, 0.04, 1.0);
 #endif
         float up = clamp(0.5 + (lo - 0.5) * 0.8 + (hi - 0.5) * 0.4 + (1.0 - d) * 0.25, 0.0, 1.0);
-        vec3 amb = mix(uGndCol, uSkyCol, up) * (0.36 + 0.3 * (1.0 - d));
+        vec3 amb = mix(uGndCol, uSkyCol, up) * (0.24 + 0.24 * (1.0 - d));
 #ifdef AMBOCC
         float ca2;
-        amb *= 1.0 - 0.55 * dens(p + vec3(0.0, 20.0, 0.0), ca2);
+        amb *= 1.0 - 0.6 * dens(p + vec3(0.0, 20.0, 0.0), ca2);
 #endif
-        S = (uSunCol * sh * phase * 2.5 + amb) * uDay;
+        // 底部陰影：柱腳與遮蓋雲的下面比較暗
+        float base = smoothstep(uLift + 6.0, uLift + 80.0, yAbs);
+        amb *= mix(0.38, 1.0, base);
+        // 銀邊：迎著太陽時，薄的邊緣被前向散射照亮
+        float silver = pow(max(cosT, 0.0), 5.0) * (1.0 - smoothstep(0.0, 0.45, d)) * (0.3 + 0.7 * sh);
+        S = (uSunCol * (sh * phase * 3.0 + silver * 4.0) + amb) * uDay;
         // 黃昏：上面還是雲的地方被下面的火照亮
-        S += vec3(1.4, 0.55, 0.16) * uFire * 0.9 * exp(-max(yAbs - uLift - lvl, 0.0) / 160.0) * (0.4 + 0.6 * (1.0 - d));
+        S += vec3(1.6, 0.5, 0.12) * uFire * 0.6 * exp(-max(yRel - lvl, 0.0) / 90.0) * (0.4 + 0.6 * (1.0 - d));
+        // 前緣的亮帶
+        S += vec3(2.6, 0.7, 0.1) * frontK * exp(-pow((yRel - lvl + 40.0) / 28.0, 2.0)) * (0.3 + 0.7 * fl);
       }
-      // ---- 火：溫度場（中心熱、外圍暗紅），內部有明暗，往上竄 ----
+      // ---- 火：溫度場（中心白黃、外圍暗紅），內部有往上竄的火舌與暗的煙道 ----
       if (fm > 0.001){
-        // 溫度：中心熱；噪聲讓內部有亮的火舌與暗的煙道
-        float T = clamp(core * 0.9 + (lo - 0.5) * 1.9 + (hi - 0.5) * 0.8 + 0.06, 0.0, 1.0);
+        float T = clamp(core * 0.6 + (lo - 0.5) * 1.5 + (fl - 0.5) * 2.0 + (hi - 0.5) * 0.5 - 0.1, 0.0, 1.0);
         T = T * T * (3.0 - 2.0 * T);
-        float flick = 0.8 + 0.2 * sin(uTime * 3.1 + yAbs * 0.05 + lo * 6.0);
-        vec3 E = fireRamp(T) * uFireI * flick * sqrt(d);
+        // 核心：中心一條更熱的白黃色
+        T = max(T, smoothstep(0.78, 1.0, core + (fl - 0.5) * 0.4));
+        float flick = 0.82 + 0.18 * sin(uTime * 3.1 + yAbs * 0.05 + lo * 6.0) * (0.6 + 0.4 * sin(uTime * 7.7 + fl * 9.0));
+        vec3 E = fireRamp(T) * uFireI * flick * (0.15 + 0.85 * d);
         S = mix(S, E, fm);
       }
       float Tr = exp(-sigma * dt);
-      col += trans * (1.0 - Tr) * S;
+      float w = trans * (1.0 - Tr);
+      col += w * S;
+      tSum += w * t;
+      wSum += w;
       trans *= Tr;
       if (trans < 0.02) break;
       t += dt * 0.6;
@@ -390,26 +475,62 @@ void main(){
       t += dt * (core < -0.15 ? 2.2 : 1.2);
     }
   }
-  if (tFirst < 0.0) discard;
   float alpha = 1.0 - trans;
-  // 空氣透視：遠的時候帶一點霧色
-  float fogF = 1.0 - exp(-max(tFirst - 60.0, 0.0) * uFogD);
-  fogF *= 1.0 - uFire * 0.75;
-  col = col * (1.0 - fogF) + uFogCol * alpha * fogF;
-  gl_FragColor = vec4(col, alpha);
+  vec4 cur = vec4(0.0);
+  float tm = wSum > 1e-4 ? tSum / wSum : t1;
+  if (wSum > 1e-4) {
+    // 空氣透視：遠的時候帶一點霧色
+    float fogF = 1.0 - exp(-max(tm - 60.0, 0.0) * uFogD);
+    fogF *= 1.0 - uFire * 0.75;
+    cur = vec4(col * (1.0 - fogF) + uFogCol * alpha * fogF, alpha);
+  }
+  // ---- 時間重投影 ----
+  vec2 uv = gl_FragCoord.xy / uRes;
+  vec4 pc = uPrevVP * vec4(ro + rd * tm, 1.0);
+  vec2 puv = pc.xy / pc.w * 0.5 + 0.5;
+  float w = 1.0;
+  if (uHistOK > 0.5 && pc.w > 0.0 && puv.x > 0.0 && puv.x < 1.0 && puv.y > 0.0 && puv.y < 1.0) {
+    vec4 h = texture2D(uHist, puv);
+    // 只做寬鬆的夾值（不能夾在單一像素的目前值附近：火舌命中／沒命中是二元的雜訊，夾太緊就累積不起來）
+    h = clamp(h, vec4(0.0), max(cur * 3.0, vec4(0.25 + 2.0 * uFire, 0.25 + 2.0 * uFire, 0.25 + 2.0 * uFire, 1.0)));
+    float motion = length((puv - uv) * uRes);
+    w = clamp(uBlend + 0.3 * smoothstep(3.0, 24.0, motion), 0.0, 1.0);
+    cur = mix(h, cur, w);
+  }
+  gl_FragColor = cur;
 }`
 
-const STEPS: Record<Quality, number> = { high: 72, medium: 48, low: 26 }
-const LSTEPS: Record<Quality, number> = { high: 4, medium: 2, low: 0 }
+/** 合成：把半解析度的雲平滑上採樣到全解析度（4 點，預乘 alpha） */
+const compFrag = /* glsl */ `
+uniform sampler2D uCloud; uniform vec2 uFull, uLow;
+void main(){
+  vec2 uv = gl_FragCoord.xy / uFull;
+  vec2 o = 0.5 / uLow;
+  vec4 c = texture2D(uCloud, uv + vec2(-o.x, -o.y)) + texture2D(uCloud, uv + vec2(o.x, -o.y))
+         + texture2D(uCloud, uv + vec2(-o.x, o.y)) + texture2D(uCloud, uv + vec2(o.x, o.y));
+  c = c * 0.125 + texture2D(uCloud, uv) * 0.5;
+  gl_FragColor = c;
+}`
+
+const STEPS: Record<Quality, number> = { high: 64, medium: 46, low: 30 }
+const LSTEPS: Record<Quality, number> = { high: 4, medium: 3, low: 1 }
+/** render target 相對畫面的解析度 */
+const RT_SCALE: Record<Quality, number> = { high: 0.6, medium: 0.5, low: 0.5 }
 
 export const pillarUniforms = {
   uNoise: { value: null as THREE.Data3DTexture | null },
+  uBlue: { value: null as THREE.DataTexture | null },
+  uHist: { value: null as THREE.Texture | null },
+  uPrevVP: { value: new THREE.Matrix4() },
+  uFrame: { value: 0 },
+  uHistOK: { value: 0 },
+  uBlend: { value: 0.1 },
   uTime: { value: 0 },
   uFire: { value: 0 },
   uDay: { value: 1 },
   uLift: { value: 0 },
   uCover: { value: 1 },
-  uFireI: { value: 0.7 },
+  uFireI: { value: 0.5 },
   uFogD: { value: 0.0004 },
   uSun: { value: new THREE.Vector3(0, 1, 0) },
   uSunCol: { value: new THREE.Color(1, 1, 1) },
@@ -422,12 +543,38 @@ export const pillarUniforms = {
   uRes: { value: new THREE.Vector2(1, 1) },
 }
 
-/** 包圍網格：底窄上寬的圓錐台（覆蓋所有可能有雲的地方） */
-const BOUND_H = PILLAR_H + 120
+/** 包圍網格：下段的柱＋上面的雲砧（覆蓋所有可能有雲的地方） */
+const BOUND_H = PILLAR_H + 60
+const BOUND_PROF: [number, number][] = [
+  [64, 0],
+  [72, 260],
+  [100, PILLAR_H - 150],
+  [174, PILLAR_H - 110],
+  [174, BOUND_H],
+]
+function boundR(y: number) {
+  for (let i = 1; i < BOUND_PROF.length; i++) {
+    const [r1, y1] = BOUND_PROF[i]
+    const [r0, y0] = BOUND_PROF[i - 1]
+    if (y <= y1) return r0 + ((r1 - r0) * (y - y0)) / Math.max(1e-3, y1 - y0)
+  }
+  return 174
+}
 function boundGeo() {
-  const g = new THREE.CylinderGeometry(96, 62, BOUND_H, 28, 1, false)
-  g.translate(0, BOUND_H / 2, 0)
-  return g
+  const pts = [new THREE.Vector2(0.01, 0), ...BOUND_PROF.map(([r, y]) => new THREE.Vector2(r, y)), new THREE.Vector2(0.01, BOUND_H)]
+  return new THREE.LatheGeometry(pts, 28)
+}
+
+/** 雲的 render target 與每幀的狀態（PillarCloud 建立；CloudPass 在鏡頭更新之後畫） */
+const pass = {
+  scene: null as THREE.Scene | null,
+  mesh: null as THREE.Mesh | null,
+  rts: [] as THREE.WebGLRenderTarget[],
+  idx: 0,
+  frame: 0,
+  scale: 0.5,
+  comp: null as THREE.ShaderMaterial | null,
+  prevPos: new THREE.Vector3(1e9, 0, 0),
 }
 
 export function PillarCloud({ C }: { C: number }) {
@@ -436,43 +583,133 @@ export function PillarCloud({ C }: { C: number }) {
   const mesh = useRef<THREE.Mesh>(null)
   const mat = useMemo(() => {
     pillarUniforms.uNoise.value = makeNoise()
+    pillarUniforms.uBlue.value = makeBlue()
     return new THREE.ShaderMaterial({
       vertexShader: vert,
       fragmentShader: frag,
       uniforms: pillarUniforms,
       defines: { STEPS: STEPS[quality], LSTEPS: LSTEPS[quality], DETAIL: 1, ...(quality !== 'low' ? { AMBOCC: 1 } : {}) },
-      transparent: true,
+      transparent: false,
       depthWrite: false,
-      premultipliedAlpha: true,
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.OneFactor,
-      blendDst: THREE.OneMinusSrcAlphaFactor,
+      depthTest: false,
+      blending: THREE.NoBlending,
       fog: false,
     })
   }, [quality])
-  useEffect(() => () => mat.dispose(), [mat])
+  const comp = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: vert,
+        fragmentShader: compFrag,
+        uniforms: { uCloud: { value: null }, uFull: { value: new THREE.Vector2(1, 1) }, uLow: { value: new THREE.Vector2(1, 1) } },
+        transparent: true,
+        depthWrite: false,
+        premultipliedAlpha: true,
+        blending: THREE.CustomBlending,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.OneMinusSrcAlphaFactor,
+        fog: false,
+      }),
+    [],
+  )
+  useEffect(() => {
+    const sc = new THREE.Scene()
+    const m = new THREE.Mesh(geo, mat)
+    m.frustumCulled = false
+    sc.add(m)
+    const mk = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter })
+    pass.scene = sc
+    pass.mesh = m
+    pass.rts = [mk(), mk()]
+    pass.scale = RT_SCALE[quality]
+    pass.comp = comp
+    pillarUniforms.uHistOK.value = 0
+    return () => {
+      pass.rts.forEach((r) => r.dispose())
+      pass.rts = []
+      pass.scene = null
+      pass.mesh = null
+      pass.comp = null
+      mat.dispose()
+    }
+  }, [geo, mat, comp, quality])
+  useEffect(() => () => comp.dispose(), [comp])
   useEffect(() => {
     // 帳幕（30×10×10 肘）
     pillarUniforms.uBoxMin.value.set(-30 * C - 0.4, -1, -5 * C - 0.4)
     pillarUniforms.uBoxMax.value.set(0.4, 10 * C + 0.3, 5 * C + 0.4)
     PILLAR.x = -15 * C
   }, [C])
-  useFrame(({ camera }) => {
+  useFrame(() => {
     const m = mesh.current
     if (!m) return
     const cx = PILLAR.x + clock.cloudX
     m.position.set(cx, clock.lift, PILLAR.z)
+    pass.mesh?.position.copy(m.position)
     pillarUniforms.uCenter.value.set(cx, 0, PILLAR.z)
     pillarUniforms.uLift.value = clock.lift
     pillarUniforms.uCover.value = clock.cover
     pillarUniforms.uTime.value = clock.time
-    // 鏡頭在包圍網格裡面：畫背面
-    const dy = camera.position.y - clock.lift
-    const rr = 62 + (96 - 62) * Math.min(1, Math.max(0, dy / BOUND_H))
-    const inside = dy > -1 && dy < BOUND_H && Math.hypot(camera.position.x - cx, camera.position.z - PILLAR.z) < rr + 2
-    mat.side = inside ? THREE.BackSide : THREE.FrontSide
   })
-  return <mesh ref={mesh} geometry={geo} material={mat} renderOrder={5} frustumCulled={false} userData={{ noPathTrace: true, noPillarShadow: true }} />
+  return <mesh ref={mesh} geometry={geo} material={comp} renderOrder={5} frustumCulled={false} userData={{ noPathTrace: true, noPillarShadow: true }} />
+}
+
+const vp = new THREE.Matrix4()
+const sz = new THREE.Vector2()
+/** 在鏡頭更新之後（掛在 CineCam 後面）把雲畫到半解析度的 render target，並做時間累積 */
+export function CloudPass() {
+  const gl = useThree((s) => s.gl)
+  const clear = useMemo(() => new THREE.Color(), [])
+  useFrame(({ camera }) => {
+    const sc = pass.scene
+    const m = pass.mesh
+    if (!sc || !m || pass.rts.length < 2 || !pass.comp) return
+    gl.getDrawingBufferSize(sz)
+    const w = Math.max(4, Math.round(sz.x * pass.scale))
+    const h = Math.max(4, Math.round(sz.y * pass.scale))
+    const [a, b] = [pass.rts[pass.idx], pass.rts[1 - pass.idx]]
+    if (a.width !== w || a.height !== h) {
+      a.setSize(w, h)
+      b.setSize(w, h)
+      pillarUniforms.uHistOK.value = 0
+    }
+    camera.updateMatrixWorld()
+    // 鏡頭在包圍網格裡面：畫背面
+    const cx = m.position.x
+    const dy = camera.position.y - clock.lift
+    const inside = dy > -1 && dy < BOUND_H && Math.hypot(camera.position.x - cx, camera.position.z - PILLAR.z) < boundR(Math.max(0, dy)) + 2
+    const side = inside ? THREE.BackSide : THREE.FrontSide
+    ;(m.material as THREE.Material).side = side
+    pass.comp.side = side
+    // 鏡頭跳動（再安營挪回原點、截圖鏡頭）就不用歷史
+    if (camera.position.distanceTo(pass.prevPos) > 25) pillarUniforms.uHistOK.value = 0
+    pass.prevPos.copy(camera.position)
+    pillarUniforms.uRes.value.set(w, h)
+    pillarUniforms.uHist.value = b.texture
+    pillarUniforms.uFrame.value = pass.frame++ % 4096
+    pillarUniforms.uBlend.value = THREE.MathUtils.lerp(0.08, 0.12, clock.fire)
+    const prevTarget = gl.getRenderTarget()
+    const prevAuto = gl.autoClear
+    gl.getClearColor(clear)
+    const prevAlpha = gl.getClearAlpha()
+    gl.setRenderTarget(a)
+    gl.setClearColor(0x000000, 0)
+    gl.clear(true, false, false)
+    gl.autoClear = false
+    gl.render(sc, camera)
+    gl.autoClear = prevAuto
+    gl.setRenderTarget(prevTarget)
+    gl.setClearColor(clear, prevAlpha)
+    vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    pillarUniforms.uPrevVP.value.copy(vp)
+    pillarUniforms.uHistOK.value = 1
+    const cu = pass.comp.uniforms
+    cu.uCloud.value = a.texture
+    ;(cu.uFull.value as THREE.Vector2).copy(sz)
+    ;(cu.uLow.value as THREE.Vector2).set(w, h)
+    pass.idx = 1 - pass.idx
+  })
+  return null
 }
 
 /* ---------------- 夜間的輻射光暈 ---------------- */
