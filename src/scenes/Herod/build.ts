@@ -251,6 +251,10 @@ function mount(p: Parts) {
       w.box(x + out[0] * 0.18, 0, z + out[1] * 0.18, 1.1, top - 0.9, 0.36, STONE2, e.rot)
     }
   }
+  // 東、北、西三面的門（米多特 1:3）
+  outerGate(p, NE, SE, 0.555, 'shushan', H_P)
+  outerGate(p, NW, NE, 0.62, 'tadi', H_P)
+  outerGate(p, SW, NW, 0.5, 'kiponus', H_P)
   // 雙門中間的門柱（碰撞）
   p.box([DG.x, PLAZA_Y + 3.5, southZ(DG.x) - 1.2], [0.8, 3.5, 1.2], 0.043)
   // 門洞後面：三門封住（暗色）、雙門通往斜坡通道
@@ -801,8 +805,9 @@ function courts(p: Parts) {
       gateHouse(p, f, g, gx, sgn * (az + 0.6), 0, Y1, nGateW, nGateH)
       // 關著的門扇（這些門通往內院的高處，玩家不能從這裡進去）
       for (const k of [-1, 1]) {
-        bz.box(gx + k * nGateW / 4, Y1, sgn * (az + 0.05), nGateW / 2 - 0.04, nGateH, 0.1, '#b98a52')
-        for (const yy of [0.3, 0.5, 0.7]) bz.box(gx + k * nGateW / 4, Y1 + nGateH * yy, sgn * (az + 0.11), nGateW / 2 - 0.3, 0.12, 0.04, '#d8a868')
+        // 米多特 2:3：除了尼迦挪門，所有的門都包金
+        g.box(gx + k * nGateW / 4, Y1, sgn * (az + 0.05), nGateW / 2 - 0.04, nGateH, 0.1, '#d9a948')
+        for (const yy of [0.3, 0.5, 0.7]) g.box(gx + k * nGateW / 4, Y1 + nGateH * yy, sgn * (az + 0.11), nGateW / 2 - 0.3, 0.12, 0.04, '#f0c86a')
       }
       dk.box(gx, Y1, sgn * (az + 0.03), nGateW, nGateH, 0.05, '#2d241b')
     }
@@ -1007,6 +1012,142 @@ function gateHouse(p: Parts, f: GB, g: GB, x: number, z: number, rot: number, y0
   f.box(lx, top, lz, gw + 10, 1, 4.2, FINE, rot)
   // 門框包金
   g.box(lx, y0 + gh, lz, gw + 0.6, 0.5, 3.5, '#e8b850', rot)
+  gateDetail(p, f, P, rot, y0, gw, gh, top, gw / 2 + 4.4, 1.7)
+}
+
+/**
+ * 門樓的細部（兩個門面都做）：三道線腳的門框（側柱＋楣樑）、楣樑上的玫瑰花飾帶、
+ * 上層房間（約瑟夫：門上有像塔一樣的房間，高過 40 肘）的窗、頂上的階梯形雉堞（照 Holyland Model）。
+ * P(u, v)：門樓本地座標 → 世界；hw：門樓半寬；D：門面到中線的距離。地面高度的側柱有一致的碰撞。
+ */
+function gateDetail(p: Parts, f: GB, P: (u: number, v: number) => [number, number], rot: number, y0: number, gw: number, gh: number, top: number, hw: number, D: number, faces = [-1, 1], merlonV = 1.85) {
+  const dk = p.get('dark')
+  for (const face of faces) {
+    // 側柱（三道退階線腳）
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const w = 0.36
+        const u = s * (gw / 2 + w / 2 + i * w)
+        const t = 0.36 - i * 0.1
+        const [jx, jz] = P(u, face * (D + t / 2))
+        f.box(jx, y0, jz, w, gh + 0.3 + i * 0.32, t, i === 1 ? '#efe7d7' : '#f8f2e6', rot)
+      }
+      // 碰撞：側柱合成一塊（只在門洞外側，不擋通道）
+      const [cxx, czz] = P(s * (gw / 2 + 0.54), face * (D + 0.18))
+      p.box([cxx, y0 + (gh + 0.3) / 2, czz], [0.54, (gh + 0.3) / 2, 0.18], rot)
+      // 門檻兩端的護角石
+      const [bx, bz2] = P(s * (gw / 2 + 0.2), face * (D + 0.25))
+      f.box(bx, y0, bz2, 0.4, 0.5, 0.5, '#e4dccb', rot)
+      p.box([bx, y0 + 0.25, bz2], [0.2, 0.25, 0.25], rot)
+    }
+    // 楣樑：三道線腳往外挑
+    for (let i = 0; i < 3; i++) {
+      const [lx, lz] = P(0, face * (D + 0.06 + i * 0.07))
+      f.box(lx, y0 + gh + 0.3 + i * 0.3, lz, gw + 2.4 - (2 - i) * 0.25, 0.3, 0.2 + i * 0.2, i === 2 ? '#fbf6ea' : '#f3ecdc', rot)
+    }
+    // 楣樑上的飾帶：圓形玫瑰花飾（考古所見第二聖殿時期的石雕紋樣）
+    for (let k = -3; k <= 3; k++) {
+      const [rx, rz] = P(k * ((gw + 1.6) / 7), face * (D + 0.12))
+      f.box(rx, y0 + gh + 1.35, rz, 0.42, 0.42, 0.12, '#fffaf0', rot + Math.PI / 4)
+    }
+    // 上層房間的窗：三扇（中間較大），窗框＋暗色窗洞＋窗台
+    const wy = y0 + gh + (top - y0 - gh) * 0.42
+    for (const u of [-hw * 0.58, 0, hw * 0.58]) {
+      const big = u === 0
+      const ww = big ? 1.3 : 0.9
+      const wh = big ? 2.4 : 1.8
+      const [wx, wz] = P(u, face * (D + 0.02))
+      dk.box(wx, wy, wz, ww, wh, 0.05, '#1d1812', rot)
+      const [fx, fz] = P(u, face * (D + 0.07))
+      f.box(fx, wy - 0.25, fz, ww + 0.5, 0.25, 0.22, '#fbf6ea', rot)
+      f.box(fx, wy + wh, fz, ww + 0.5, 0.3, 0.18, '#fbf6ea', rot)
+      for (const s of [-1, 1]) {
+        const [sx2, sz2] = P(u + s * (ww / 2 + 0.11), face * (D + 0.06))
+        f.box(sx2, wy, sz2, 0.22, wh, 0.12, '#f5efe2', rot)
+      }
+    }
+    // 頂上的階梯形雉堞（兩層）
+    for (let u = -hw - 0.3; u <= hw + 0.31; u += 1.2) {
+      const [mx, mz] = P(u, face * merlonV)
+      f.box(mx, top + 1, mz, 0.8, 0.55, 0.5, FINE, rot)
+      f.box(mx, top + 1.55, mz, 0.45, 0.4, 0.5, FINE, rot)
+    }
+  }
+}
+
+/**
+ * 聖殿山外牆的門（米多特 1:3：南面兩個戶勒門、西面基波努門、北面泰迪門、東面門上刻著書珊城）。
+ * 牆外的門面：凸出的門樓、包金的門扇（米多特 2:3：除了尼迦挪門，所有的門都包金）、三道線腳門框、上層的窗與雉堞。
+ * 書珊門楣上方加書珊城的浮雕（位置與樣子推測）；泰迪門是兩塊石頭互相斜靠成三角形的門楣（米多特 2:? 傳統描述，見卡片）。
+ * 門扇關著；牆內柱廊的後牆上也畫同一個門（關著）。
+ */
+function outerGate(p: Parts, A: P, B: P, uf: number, kind: 'shushan' | 'tadi' | 'kiponus', yTop: number) {
+  const e = edge(A, B)
+  const f = p.get('fine')
+  const g = p.get('gold')
+  const dk = p.get('dark')
+  const u0 = e.L * uf
+  const gw = 10 * C
+  const gh = 20 * C
+  const y0 = 0
+  const outS = -e.inSign // 本地 +z 朝外 = outS
+  for (const side of ['out', 'in'] as const) {
+    // out：外牆面（v = 0 往外）；in：柱廊後牆的內面（v = 2.1 往內）
+    const base = side === 'out' ? 0 : 2.1
+    const dir = side === 'out' ? -1 : 1 // 沿 n 的方向
+    const P = (u: number, v: number): [number, number] => e.at(u0 + u, base + dir * v)
+    const r = e.rot
+    const zs = side === 'out' ? outS : -outS // 本地 z 往這一面外側的正負
+    const box = (b: GB, u: number, v: number, y: number, w: number, h: number, d: number, col: string) => {
+      const [x, z] = P(u, v)
+      b.box(x, y, z, w, h, d, col, r)
+    }
+    void zs
+    const hw = gw / 2 + 4.2
+    const T = side === 'out' ? 1.4 : 0.5 // 門樓凸出牆面的厚度
+    const top = side === 'out' ? yTop + 3.5 : 12
+    // 門樓量體（門洞兩側與上方）
+    for (const s of [-1, 1]) {
+      box(f, s * (gw / 2 + 2.1), T / 2, side === 'out' ? -8 : y0, 4.2, top - (side === 'out' ? -8 : y0), T, '#f1e9d8')
+      const [cx2, cz2] = P(s * (gw / 2 + 2.1), T / 2)
+      const yb = side === 'out' ? -8 : y0
+      p.box([cx2, (yb + top) / 2, cz2], [2.1, (top - yb) / 2, T / 2], r)
+    }
+    box(f, 0, T / 2, y0 + gh, gw + 0.1, top - y0 - gh, T, '#f1e9d8')
+    box(f, 0, T / 2 + 0.1, top, 2 * hw + 1, 0.9, T + 0.5, FINE)
+    // 門洞：關著的雙扇門，包金，三排門釘與門環
+    box(dk, 0, 0.05, y0, gw, gh, 0.1, '#20190f')
+    for (const s of [-1, 1]) {
+      box(g, s * gw / 4, 0.16, y0 + 0.05, gw / 2 - 0.06, gh - 0.1, 0.1, '#e2b04c')
+      for (const yy of [0.22, 0.5, 0.78]) box(g, s * gw / 4, 0.23, y0 + gh * yy, gw / 2 - 0.4, 0.12, 0.05, '#f0c86a')
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 9; j++) box(g, s * gw / 4 + (i - 2) * 0.45, 0.22, y0 + 0.6 + j * 1.1, 0.08, 0.08, 0.04, '#f4d27a')
+      box(g, s * 0.35, 0.25, y0 + gh * 0.45, 0.1, 0.5, 0.08, '#c89a40')
+    }
+    // 門框與上層
+    gateDetail(p, f, P, r, y0, gw, gh, top, hw, T, [1], T)
+    // 書珊門：門楣上方的書珊城浮雕（城牆、兩座塔、中間的宮殿）
+    if (kind === 'shushan' && side === 'out') {
+      const yy = y0 + gh + 2.2
+      box(f, 0, T + 0.05, yy, 7.2, 2.6, 0.1, '#e8dfcc')
+      box(f, 0, T + 0.12, yy + 0.2, 6.6, 0.9, 0.08, '#fbf5e8')
+      for (const s of [-1, 1]) box(f, s * 2.6, T + 0.14, yy + 0.2, 0.9, 2.0, 0.1, '#fbf5e8')
+      box(f, 0, T + 0.14, yy + 1.1, 2.6, 1.0, 0.1, '#fbf5e8')
+      box(f, 0, T + 0.16, yy + 2.1, 1.2, 0.35, 0.1, '#fbf5e8')
+      for (let k = -6; k <= 6; k++) box(f, k * 0.5, T + 0.16, yy + 1.1, 0.25, 0.25, 0.06, '#fffaf0')
+    }
+    // 泰迪門：兩塊石頭斜靠成三角形的門楣
+    if (kind === 'tadi') {
+      const col = f.color('#fbf6ea')
+      const yy = y0 + gh + 1.3
+      const v = T + 0.3
+      const L = gw / 2 + 0.6
+      const a = P(-L, v)
+      const b = P(L, v)
+      const c = P(0, v)
+      f.tri([a[0], yy, a[1]], [b[0], yy, b[1]], [c[0], yy + 2.4, c[1]], col, yy)
+      f.tri([b[0], yy, b[1]], [a[0], yy, a[1]], [c[0], yy + 2.4, c[1]], col, yy)
+    }
+  }
 }
 
 /** 殿（米多特 4）：門廊正面 100 × 100 肘；殿身寬 70 肘；聖所 40 × 20、至聖所 20 × 20 */
