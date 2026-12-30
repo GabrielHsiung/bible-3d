@@ -3,7 +3,7 @@
  *
  * 流程：開場（清晨號角、營地醒來）→ 進院子 → 洗手洗腳 → 在壇上加柴 → 接過羊羔 → 獻早晨的燔祭（過場）
  *       → 進聖所 → 收拾金燈臺 → 燒香（過場）→ 站在幔子前（結尾過場）→ 完成畫面。
- * 經文用和合本；出 25–27、30、35–40 取自 src/data/exodus.json，其餘（出 29、利 6）照和合本寫在這裡。
+ * 經文用和合本；出 25–27、30、35–40 取自 src/data/exodus.json，其餘（出 29、利 6）在 prepare() 用 getVerses() 載入。
  * 對白是本作的創作（經文沒有記載的對話），以旁白／人物名標示，和經文引文分開。
  */
 import exodus from '../data/exodus.json'
@@ -22,18 +22,20 @@ function exo(ref: string): Verse[] {
 const join = (vs: Verse[]) => vs.map((v) => v.text).join('')
 
 /** exodus.json 沒有收錄的章節（和合本） */
-const EX29_38_39: Verse[] = [
-  { ref: '出 29:38', text: '你每天所要獻在壇上的，就是兩隻一歲的羊羔，' },
-  { ref: '出 29:39', text: '早晨要獻這一隻，黃昏的時候要獻那一隻。' },
-]
-const EX29_42: Verse = { ref: '出 29:42', text: '這要在耶和華面前、會幕門口，作你們世世代代常獻的燔祭。我要在那裡與你們相會，和你說話。' }
-const EX29_43: Verse = { ref: '出 29:43', text: '我要在那裡與以色列人相會，會幕就要因我的榮耀成為聖。' }
-const LEV6_12_13: Verse[] = [
-  { ref: '利 6:12', text: '壇上的火要在其上常常燒著，不可熄滅。祭司要每早晨在火上加柴，並要把燔祭擺在上面，在其上燒平安祭牲的脂油。' },
-  { ref: '利 6:13', text: '在壇上，火要常常燒著，不可熄滅。' },
-]
-
-const LEV6_10: Verse = { ref: '利 6:10', text: '祭司要穿上細麻布衣服，又要穿細麻布褲子遮體，把壇上所燒的燔祭灰收起來，倒在壇的旁邊。' }
+/* 出 29、利 6 的經文：這裡只登記出處，prepare() 時用 getVerses() 取和合本填入 */
+const pendingVerses: Verse[] = []
+const pv = (ref: string): Verse => {
+  const v: Verse = { ref, text: '' }
+  pendingVerses.push(v)
+  return v
+}
+const EX29_38_39: Verse[] = [pv('出 29:38'), pv('出 29:39')]
+const EX29_42: Verse = pv('出 29:42')
+const EX29_43: Verse = pv('出 29:43')
+const LEV6_12_13: Verse[] = [pv('利 6:12'), pv('利 6:13')]
+const LEV6_10: Verse = pv('利 6:10')
+/** 過場字幕裡用到待載入經文的句子：載入後重組文字 */
+const pendingLines: { line: Line; vs: Verse[] }[] = []
 
 const N = '旁白'
 const AARON = '亞倫'
@@ -44,7 +46,9 @@ const V = '經文'
 const verseLine = (v: Verse | Verse[], dur?: number): Line => {
   const vs = Array.isArray(v) ? v : [v]
   const ref = vs.length > 1 ? `${vs[0].ref}–${vs[vs.length - 1].ref.split(':')[1]}` : vs[0].ref
-  return { who: V, text: join(vs), ref, dur }
+  const line: Line = { who: V, text: join(vs), ref, dur }
+  if (vs.some((x) => pendingVerses.includes(x))) pendingLines.push({ line, vs })
+  return line
 }
 
 /* ---------------- 過場 ---------------- */
@@ -178,8 +182,12 @@ export const CHAPTER1: StoryChapter = {
   },
   // 下一章預告的經文用 getVerses() 載入（和合本）
   prepare: async () => {
-    const v = await getVerses('利 7:37')
-    if (v[0] && CHAPTER1.next) CHAPTER1.next.verse = v[0]
+    const [next, ...got] = await Promise.all([getVerses('利 7:37'), ...pendingVerses.map((v) => getVerses(v.ref))])
+    got.forEach((g, i) => {
+      if (g[0]) pendingVerses[i].text = g[0].text
+    })
+    for (const p of pendingLines) p.line.text = join(p.vs)
+    if (next[0] && CHAPTER1.next) CHAPTER1.next.verse = next[0]
   },
   steps: [
     {

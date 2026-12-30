@@ -2,7 +2,7 @@
  * D-3 章節專屬配樂：每個主題是同一套程序樂器（基尼琴、笛、低音持續音、合唱 pad、手鼓）的不同調式與配器。
  * 換主題時 Music.setTheme() 會先淡出、換調、再淡入。全部程序合成，不使用音檔。
  */
-export type ThemeId = 'camp' | 'dawn' | 'offering' | 'glory' | 'atonement' | 'galilee' | 'jerusalem'
+export type ThemeId = 'camp' | 'dawn' | 'offering' | 'glory' | 'atonement' | 'galilee' | 'jerusalem' | 'dedication' | 'ascents'
 
 export interface Theme {
   id: ThemeId
@@ -39,6 +39,12 @@ export interface Theme {
   vowel: 'ah' | 'oh' | 'oo'
   /** 手鼓的節奏（一拍一格，0 = 不打） */
   drumPattern?: number[]
+  /** 銀號（hatzotzrah）號角齊奏的音量；沒有或 0 = 不吹（預設） */
+  trumpet?: number
+  /** 號角齊奏之間的間隔（秒） */
+  trumpetGap?: [number, number]
+  /** 鈸（metziltayim）的音量；沒有或 0 = 不敲（預設） */
+  cymbal?: number
 }
 
 const PHRYGIAN_DOM = [0, 1, 4, 5, 7, 8, 10]
@@ -210,5 +216,75 @@ export const THEMES: Record<ThemeId, Theme> = {
       [-10, -5, -3, 0],
     ],
     vowel: 'oh',
+  },
+  /**
+   * 所羅門獻殿（代下 5:12–13）：D 大調色彩的米索利地亞、開放五度的厚合唱、
+   * 銀號齊奏（主音—五度—八度的號角信號）與鈸，手鼓穩定的行進。輝煌、寬廣。
+   */
+  dedication: {
+    ...CAMP,
+    id: 'dedication',
+    name: '所羅門獻殿・號與鈸（D 米索利地亞）',
+    scale: MIXOLYDIAN,
+    root: 50,
+    tempo: 0.88,
+    kinnor: 0.9,
+    flute: 0.35,
+    pad: 0.75,
+    drone: 1.1,
+    drum: 0.75,
+    droneCut: 700,
+    bright: 5600,
+    register: 1,
+    strum: 0.55,
+    bells: 0.4,
+    rest: 0.8,
+    fluteGap: [35, 60],
+    chords: [
+      [-7, 0, 2, 4],
+      [-4, 0, 3, 5],
+      [-7, -3, 2, 4],
+      [-6, -1, 1, 3],
+      [-7, 0, 4, 7],
+    ],
+    vowel: 'ah',
+    drumPattern: [1, 0, 0.5, 0, 0.9, 0, 0.5, 0.4],
+    trumpet: 1,
+    trumpetGap: [14, 26],
+    cymbal: 0.8,
+  },
+  /**
+   * 希律聖殿・節期朝聖：上行之詩（詩 120–134）的氣氛——E 弗里吉亞、步行速度的手鼓、
+   * 笛與琴交替應答，像朝聖隊伍邊走邊唱；偶爾遠處一聲號（殿裡吹號的祭司）。
+   */
+  ascents: {
+    ...CAMP,
+    id: 'ascents',
+    name: '希律聖殿・上行之詩（E 弗里吉亞）',
+    scale: PHRYGIAN,
+    root: 52,
+    tempo: 0.8,
+    kinnor: 0.95,
+    flute: 1.05,
+    pad: 0.28,
+    drone: 0.75,
+    drum: 0.5,
+    droneCut: 480,
+    bright: 4600,
+    register: 0,
+    strum: 0.3,
+    bells: 0.1,
+    rest: 0.9,
+    fluteGap: [14, 28],
+    chords: [
+      [-7, -3, 0, 2],
+      [-7, -2, 1, 3],
+      [-5, -3, 0, 2],
+      [-7, -4, -1, 2],
+    ],
+    vowel: 'oh',
+    drumPattern: [1, 0, 0.5, 0, 0.8, 0, 0.5, 0],
+    trumpet: 0.35,
+    trumpetGap: [45, 80],
   },
 }

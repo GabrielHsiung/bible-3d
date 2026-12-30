@@ -68,6 +68,8 @@ export class Music {
   private droneSub: OscillatorNode | null = null
   private drumBus: GainNode
   private nextDrum = 6
+  private nextTrumpet = 12
+  private brassBus: GainNode
   private drumLeft = 0
   /** 換主題時，新調式的音符從這個時間之後才排程 */
   private holdUntil = 0
@@ -121,6 +123,11 @@ export class Music {
     this.drumBus = ctx.createGain()
     this.drumBus.gain.value = 0
     this.drumBus.connect(this.fader)
+
+    // 銀號與鈸（只有主題的 trumpet／cymbal > 0 時才排程）
+    this.brassBus = ctx.createGain()
+    this.brassBus.gain.value = 1
+    this.brassBus.connect(this.fader)
 
     // ---- 低音持續音 ----
     this.droneBus = ctx.createGain()
@@ -242,6 +249,7 @@ export class Music {
     this.nextPad = at
     this.nextDrum = at + 1.5
     this.drumLeft = 0
+    this.nextTrumpet = at + rand(3, 6)
     this.melodyPos = 7
     // 持續音換到新的主音
     for (const o of this.droneLow) o.frequency.setValueAtTime(midiHz(th.root - 12), at)
@@ -266,6 +274,7 @@ export class Music {
     this.padBus.gain.setTargetAtTime(p, t, tc * 1.4)
     this.droneBus.gain.setTargetAtTime(d, t, tc)
     this.drumBus.gain.setTargetAtTime(th.drum * (1 - v) * (1 - c * 0.8), t, tc)
+    this.brassBus.gain.setTargetAtTime((1 - v * 0.7) * (1 - c * 0.5), t, tc)
     this.droneFilter.frequency.setTargetAtTime(Math.max(160, th.droneCut - v * 180 + c * 120), t, tc)
     this.kTone.frequency.setTargetAtTime(th.bright, t, tc)
   }
@@ -440,6 +449,11 @@ export class Music {
       const t = Math.max(this.nextFlute, now, this.holdUntil)
       this.nextFlute = this.sacred > 0.5 || th.flute <= 0 ? t + 8 : this.flutePhrase(t)
     }
+    // 號角齊奏（獻殿、聖殿主題才有）
+    while ((th.trumpet ?? 0) > 0 && this.nextTrumpet < horizon) {
+      const t = Math.max(this.nextTrumpet, now, this.holdUntil)
+      this.nextTrumpet = this.sacred > 0.5 ? t + 12 : this.fanfare(t)
+    }
     // 手鼓：一段 8～16 拍，再休息
     while (th.drum > 0 && th.drumPattern && this.nextDrum < horizon) {
       const t = Math.max(this.nextDrum, now, this.holdUntil)
@@ -456,6 +470,105 @@ export class Music {
       this.drumLeft--
       this.nextDrum = this.drumLeft <= 0 ? t + rand(8, 18) : t + beat
     }
+  }
+
+  /**
+   * 銀號一聲：兩支微走音的鋸齒波＋濾波器「開口」包絡（銅管的亮起音）、輕微的起音音高滑入。
+   * 古代的號只有自然泛音，所以只吹主音、五度、八度。
+   */
+  playTrumpet(t: number, midi: number, dur: number, vel = 1, pan = 0) {
+    const ctx = this.ctx
+    const f = midiHz(midi)
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.Q.value = 2.2
+    lp.frequency.setValueAtTime(f * 1.2, t)
+    lp.frequency.linearRampToValueAtTime(f * 7, t + 0.07)
+    lp.frequency.setTargetAtTime(f * 4, t + 0.1, 0.3)
+    lp.frequency.setTargetAtTime(f * 1.5, t + dur, 0.06)
+    const env = ctx.createGain()
+    const peak = 0.06 * vel
+    env.gain.setValueAtTime(0, t)
+    env.gain.linearRampToValueAtTime(peak, t + 0.05)
+    env.gain.setTargetAtTime(peak * 0.75, t + 0.06, 0.2)
+    env.gain.setTargetAtTime(0.0001, t + dur, 0.07)
+    const end = t + dur + 0.5
+    let out: AudioNode = this.brassBus
+    if ('createStereoPanner' in ctx) {
+      const p = ctx.createStereoPanner()
+      p.pan.value = pan
+      p.connect(this.brassBus)
+      out = p
+    }
+    lp.connect(env).connect(out)
+    const oscs: OscillatorNode[] = []
+    for (const det of [-7, 6]) {
+      const o = ctx.createOscillator()
+      o.type = 'sawtooth'
+      o.frequency.setValueAtTime(f * 0.97, t)
+      o.frequency.exponentialRampToValueAtTime(f, t + 0.06)
+      o.detune.value = det
+      o.connect(lp)
+      o.start(t)
+      o.stop(end)
+      oscs.push(o)
+    }
+    oscs[0].onended = () => env.disconnect()
+  }
+
+  /** 鈸：高通雜訊＋幾個不和諧的金屬泛音，長長的餘響 */
+  playCymbal(t: number, vel = 1) {
+    const ctx = this.ctx
+    const n = ctx.createBufferSource()
+    n.buffer = this.noise
+    const hp = ctx.createBiquadFilter()
+    hp.type = 'highpass'
+    hp.frequency.value = 3800
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(0.07 * vel, t + 0.004)
+    g.gain.exponentialRampToValueAtTime(0.0004, t + 2.4)
+    n.connect(hp).connect(g).connect(this.brassBus)
+    n.start(t, Math.random() * 0.5)
+    n.stop(t + 2.5)
+    for (const fr of [3140, 4410, 5870]) {
+      const o = ctx.createOscillator()
+      o.type = 'square'
+      o.frequency.value = fr * rand(0.98, 1.02)
+      const og = ctx.createGain()
+      og.gain.setValueAtTime(0.006 * vel, t)
+      og.gain.exponentialRampToValueAtTime(0.0002, t + 1.4)
+      o.connect(og).connect(hp)
+      o.start(t)
+      o.stop(t + 1.5)
+    }
+    n.onended = () => g.disconnect()
+  }
+
+  /** 號角齊奏：一段號角信號（主音—五度—八度），結尾一擊鈸 */
+  private fanfare(t: number) {
+    const th = this.th
+    const r = th.root
+    const vel = th.trumpet ?? 0
+    const beat = 0.32 * th.tempo
+    const calls = [
+      [[0, 1], [0, 0.5], [7, 0.5], [12, 2.5]],
+      [[7, 1], [12, 1], [7, 0.5], [12, 3]],
+      [[0, 0.5], [0, 0.5], [0, 0.5], [7, 1.5], [12, 3]],
+    ]
+    const call = pick(calls)
+    let at = t
+    for (const [iv, len] of call) {
+      // 兩、三支號一起吹（代下 5:12 有一百二十個祭司吹號）：微小的時間差與聲像
+      for (let k = 0; k < 3; k++) this.playTrumpet(at + k * 0.012, r + iv, len * beat * 0.92, vel * (k ? 0.6 : 1), [-0.35, 0.3, 0][k])
+      at += len * beat
+    }
+    if ((th.cymbal ?? 0) > 0) {
+      this.playCymbal(at - 2.5 * beat, th.cymbal)
+      this.playCymbal(at + 0.5 * beat, (th.cymbal ?? 0) * 0.7)
+    }
+    const gap = th.trumpetGap ?? [20, 40]
+    return at + rand(gap[0], gap[1])
   }
 
   /** 聖所裡偶爾一聲高音的泛音撥弦，像遠處的鐘 */
