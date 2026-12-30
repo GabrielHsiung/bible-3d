@@ -22,6 +22,18 @@ const angDiff = (a: number, b: number) => {
   return d
 }
 
+/** 截圖用的自由鏡頭：window.__herodCam([x,y,z],[lx,ly,lz])；傳 null 還原 */
+const debugCam: { pos: [number, number, number]; look: [number, number, number] } = { pos: [0, 0, 0], look: [0, 0, 0] }
+let debugCamOn = false
+if (typeof window !== 'undefined')
+  (window as unknown as Record<string, unknown>).__herodCam = (pos: [number, number, number] | null, look?: [number, number, number]) => {
+    debugCamOn = !!pos
+    if (pos) {
+      debugCam.pos = pos
+      debugCam.look = look ?? [0, 0, 0]
+    }
+  }
+
 export function areaOf(x: number, y: number, z: number): string {
   const zs = southZ(x)
   if (z > zs + 0.5) return z > 262 ? '下城街道' : z > STAIR_TOP_Z ? '南側台階' : '戶勒門前'
@@ -87,6 +99,11 @@ export function HerodPlayer({ background }: { background: boolean }) {
     if (!b || !c) return
     const s = st.current
     const cam = state.camera as THREE.PerspectiveCamera
+    if (debugCamOn) {
+      cam.position.set(...debugCam.pos)
+      cam.lookAt(...debugCam.look)
+      return
+    }
     const p = b.translation()
 
     // ---- 主選單背景：繞著聖殿慢慢空拍 ----
