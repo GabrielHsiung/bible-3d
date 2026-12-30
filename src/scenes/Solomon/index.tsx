@@ -39,6 +39,8 @@ function InfoHook() {
   useEffect(() => {
     const w = window as unknown as { __solomonInfo: () => unknown; __solomonTris: () => unknown }
     w.__solomonInfo = () => ({ ...gl.info.render })
+    // 截圖腳本用：場景狀態（剖面、雲彩、獻殿）
+    ;(window as unknown as Record<string, unknown>).__solomonState = useS
     // 每個網格的三角形數（含 InstancedMesh 的數量），由大到小
     w.__solomonTris = () => {
       const out: [string, number, boolean][] = []

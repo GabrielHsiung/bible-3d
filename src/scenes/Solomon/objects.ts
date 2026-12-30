@@ -242,79 +242,163 @@ export function altarGeo() {
 }
 
 /* ---------------- 兩個基路伯（王上 6:23–28） ---------------- */
-/** 一個基路伯：高 10 肘，臉向東（代下 3:13），兩翅向南北各伸 5 肘 */
+/**
+ * 一個基路伯：橄欖木雕刻、包金（6:23、28）。高 10 肘，站立、臉向殿（代下 3:10–13，向東 +x），頭微微低向約櫃；
+ * 兩個翅膀各 5 肘（從身體中線量到翅尖），水平張開：外翅碰牆、內翅在殿中與另一個基路伯的翅膀相接（6:27）。
+ * 造型參考同時期近東的有翼人形（腓尼基象牙雕、艾因達拉神廟）：長袍、寬肩、層層的羽毛——屬重建推測。
+ * 頭頂約 9.3 肘、翅膀上緣最高 10 肘。z 方向是翼展；以 side = ±1 表示外翅朝 +z 或 -z（由呼叫端翻轉）。
+ */
 export function cherubGeo() {
-  const H = cz(10)
   const g: THREE.BufferGeometry[] = []
-  // 長袍下的身體（站立）
-  g.push(lathe(smoothProfile([[0.0, 0], [0.62, 0.02], [0.58, 0.6], [0.5, 1.6], [0.48, 2.4], [0.56, 3.0], [0.6, 3.35], [0.42, 3.65], [0.2, 3.78], [0, 3.8]], 28), 28).scale(1, 1, 0.72))
-  // 衣褶
-  for (let k = 0; k < 10; k++) {
-    const a = -0.9 + (k / 9) * 1.8
-    g.push(new THREE.CylinderGeometry(0.03, 0.05, 2.6, 5).translate(Math.sin(a) * 0.53 * 0 + Math.cos(a) * 0.52, 1.4, Math.sin(a) * 0.38))
-  }
-  // 腳（直腳、腳掌像牛犢之蹄，結 1:7——推測）
-  for (const s of [-1, 1]) g.push(rbox(0.3, 0.16, 0.42, 0.06).translate(0.18, 0.08, s * 0.2))
-  // 頭與臉（面向 +x）
-  g.push(new THREE.CylinderGeometry(0.16, 0.2, 0.35, 12).translate(0, 3.9, 0))
-  g.push(new THREE.SphereGeometry(0.34, 18, 14).scale(1.0, 1.15, 0.95).translate(0.04, 4.3, 0))
-  g.push(new THREE.ConeGeometry(0.07, 0.18, 6).rotateZ(-Math.PI / 2).translate(0.42, 4.28, 0))
-  for (const s of [-1, 1]) g.push(new THREE.SphereGeometry(0.05, 6, 5).translate(0.33, 4.4, s * 0.12))
-  // 頭髮／頭冠（捲髮帶，近東浮雕常見）
-  g.push(new THREE.TorusGeometry(0.33, 0.06, 6, 20).rotateX(Math.PI / 2).translate(0.02, 4.48, 0))
-  for (let k = 0; k < 8; k++) g.push(new THREE.SphereGeometry(0.09, 6, 5).translate(-0.18 - (k % 2) * 0.05, 4.1 + (k >> 1) * 0.1, (k % 2 ? 1 : -1) * 0.22))
-  // 手臂（向前，像托著）
-  for (const s of [-1, 1]) g.push(new THREE.CapsuleGeometry(0.1, 0.9, 4, 8).rotateZ(-1.2).translate(0.42, 3.05, s * 0.42))
-  // 翅膀：從肩胛向南北水平伸出 5 肘，翅尖碰牆（6:27）；外形用擠出，加上三層羽毛
-  const wing = (s: number) => {
-    const L = cz(5) - 0.32
-    const shape = new THREE.Shape()
-    shape.moveTo(0, 0)
-    shape.bezierCurveTo(L * 0.3, 0.55, L * 0.7, 0.75, L, 0.7)
-    shape.lineTo(L, 0.35)
-    // 下緣：一根根飛羽的鋸齒
-    const n = 9
-    for (let k = 0; k < n; k++) {
-      const x0 = L - (k / n) * L
-      const x1 = L - ((k + 1) / n) * L
-      const depth = -0.5 - 0.9 * Math.sin(((k + 0.5) / n) * Math.PI * 0.9)
-      shape.quadraticCurveTo((x0 + x1) / 2, depth - 0.12, x1, depth * 0.85 + (k === n - 1 ? 0.7 : 0))
-    }
-    shape.lineTo(0, -0.4)
-    shape.closePath()
-    const ex = new THREE.ExtrudeGeometry(shape, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 1, curveSegments: 6 })
-    ex.translate(0, 0, -0.05)
-    ex.scale(1, 1.7, 1)
-    // 局部 x（翼展）→ 世界 z（s 方向）；局部 y → 世界 y；稍微往前彎
-    ex.rotateY(-s * Math.PI / 2)
-    const p = ex.attributes.position
+  const H = cz(10)
+  const k = H / 5.25 // 模型以 10 肘 = 5.25 m 為準
+  // ---- 長袍：寬肩、收腰、下擺微張；直條的衣褶（餘弦起伏），正面平、側面窄 ----
+  const robe = lathe(
+    smoothProfile(
+      [
+        [0.0, 0],
+        [0.66, 0.0],
+        [0.66, 0.1],
+        [0.6, 0.6],
+        [0.52, 1.5],
+        [0.48, 2.2],
+        [0.52, 2.75],
+        [0.6, 3.2],
+        [0.66, 3.55],
+        [0.58, 3.78],
+        [0.3, 3.92],
+        [0.16, 3.98],
+        [0, 4.0],
+      ],
+      40,
+    ),
+    48,
+  )
+  {
+    const p = robe.attributes.position
     for (let i = 0; i < p.count; i++) {
-      const zz = Math.abs(p.getZ(i))
-      p.setX(i, p.getX(i) + Math.sin((zz / L) * Math.PI) * 0.35 - (zz / L) * 0.15)
+      const x = p.getX(i)
+      const y = p.getY(i)
+      const z = p.getZ(i)
+      const a = Math.atan2(z, x)
+      // 衣褶：腰以下才有，越往下越深
+      const fold = y < 2.4 ? (1 + 0.035 * Math.cos(a * 18) * Math.min(1, (2.4 - y) / 1.2)) : 1
+      // 前後扁、左右寬（肩膀），正面（+x）稍平
+      p.setX(i, x * 0.72 * fold * (x > 0 ? 0.92 : 1))
+      p.setZ(i, z * 1.08 * fold)
     }
-    // 翅膀向上、向前張開成篷，罩著施恩座（出 25:20「高張翅膀」的樣式，推測）
-    ex.rotateZ(0.7)
-    ex.computeVertexNormals()
-    ex.translate(-0.25, 3.35, s * 0.3)
-    g.push(ex)
-    // 覆羽：三排細長的片
-    for (let row = 0; row < 3; row++) {
-      const cnt = 10 - row * 2
-      for (let k = 0; k < cnt; k++) {
-        const t = (k + 0.5) / cnt
-        const zz = s * (0.4 + t * L * (0.95 - row * 0.18))
-        const yy = 3.35 + 0.7 - row * 0.5 - Math.sin(t * Math.PI) * 0.05 + t * 0.2
-        const xx = -0.25 + Math.sin(t * (0.95 - row * 0.18) * Math.PI) * 0.35 + 0.08
-        g.push(rbox(0.05, 0.5 - row * 0.06, 0.2, 0.02).rotateX(s * 0.2).rotateZ(0.7).translate(xx + 0.25 - row * 0.1, yy - 0.15, zz))
+    robe.computeVertexNormals()
+  }
+  g.push(robe)
+  // 腰帶與垂下的帶子、領口、下擺的滾邊
+  g.push(new THREE.TorusGeometry(0.5, 0.05, 8, 40).rotateX(Math.PI / 2).scale(0.72, 1, 1.08).translate(0, 2.25, 0))
+  for (const dz of [-0.08, 0.08]) g.push(rbox(0.04, 1.3, 0.12, 0.015).translate(0.36, 1.55, dz))
+  g.push(new THREE.TorusGeometry(0.62, 0.04, 6, 48).rotateX(Math.PI / 2).scale(0.72, 1, 1.08).translate(0, 0.14, 0))
+  g.push(new THREE.TorusGeometry(0.2, 0.04, 6, 24).rotateX(Math.PI / 2).translate(0, 3.93, 0))
+  // 腳：從袍下露出腳尖（代下 3:13「是站立的」）
+  for (const sz of [-1, 1]) g.push(rbox(0.36, 0.14, 0.2, 0.06).translate(0.42, 0.07, sz * 0.2))
+  // ---- 頭：脖子、蛋形的頭、額與眉骨、鼻、下巴；頭髮在後面分層披到肩上 ----
+  const bow = 0.14 // 低頭
+  const head: THREE.BufferGeometry[] = []
+  head.push(new THREE.CylinderGeometry(0.15, 0.19, 0.4, 16).translate(0, 4.12, 0))
+  head.push(new THREE.SphereGeometry(0.3, 24, 18).scale(1.05, 1.22, 0.9).translate(0.02, 4.52, 0))
+  head.push(new THREE.CapsuleGeometry(0.035, 0.26, 3, 8).rotateX(Math.PI / 2).translate(0.27, 4.62, 0)) // 眉骨
+  head.push(new THREE.ConeGeometry(0.06, 0.2, 8).rotateZ(-Math.PI / 2 - 0.25).translate(0.34, 4.5, 0)) // 鼻
+  head.push(new THREE.SphereGeometry(0.07, 10, 8).scale(0.9, 0.8, 1.3).translate(0.25, 4.25, 0)) // 下巴
+  head.push(new THREE.CapsuleGeometry(0.018, 0.08, 3, 6).rotateX(Math.PI / 2).translate(0.32, 4.37, 0)) // 唇
+  for (const sz of [-1, 1]) head.push(new THREE.SphereGeometry(0.045, 8, 6).scale(0.6, 0.7, 1.3).translate(0.3, 4.56, sz * 0.11)) // 眼
+  // 頭髮：後面四層捲髮（近東浮雕的樣式），額前一條髮帶
+  for (let r = 0; r < 4; r++)
+    for (let c = -3; c <= 3; c++) head.push(new THREE.SphereGeometry(0.075, 8, 6).translate(-0.22 - r * 0.03, 4.6 - r * 0.16, c * 0.07))
+  head.push(new THREE.TorusGeometry(0.31, 0.03, 6, 32).rotateX(Math.PI / 2).scale(1.06, 1, 0.92).translate(0.01, 4.72, 0))
+  const hm = merge(head)
+  hm.translate(0, -4.1, 0).rotateZ(-bow).translate(0, 4.1, 0)
+  g.push(hm)
+  // ---- 手臂：上臂垂在身旁，前臂向前、手掌向上，像在敬拜中侍立 ----
+  for (const sz of [-1, 1]) {
+    g.push(new THREE.CapsuleGeometry(0.11, 0.85, 4, 10).rotateX(sz * 0.12).translate(0.02, 3.15, sz * 0.62))
+    g.push(new THREE.CapsuleGeometry(0.095, 0.55, 4, 10).rotateZ(-Math.PI / 2 + 0.25).translate(0.36, 2.72, sz * 0.6))
+    g.push(new THREE.SphereGeometry(0.1, 12, 8).scale(1.3, 0.45, 0.9).translate(0.72, 2.83, sz * 0.58))
+    // 袖口
+    g.push(new THREE.TorusGeometry(0.11, 0.025, 6, 16).rotateY(Math.PI / 2).rotateZ(0.25).translate(0.58, 2.79, sz * 0.6))
+  }
+  // ---- 翅膀 ----
+  const L = cz(5) // 從身體中線到翅尖
+  const root = 0.34 // 翅根在肩後的 |z|
+  const wing = (side: number) => {
+    const feathers: THREE.BufferGeometry[] = []
+    // 上緣：從肩後（y 3.85）往外略升、到翅尖前收；往前（+x）微彎成篷
+    const top = (s: number) => new THREE.Vector3(-0.12 + 0.32 * Math.pow(s, 1.4), 3.85 + 1.4 * Math.sin(s * Math.PI * 0.62) - 0.25 * s * s, side * (root + (L - root) * s))
+    // 羽毛的方向：翅根往下垂，翅尖往外斜
+    const dir = (s: number) => new THREE.Vector3(0, -Math.cos(s * 1.15), side * Math.sin(s * 1.15)).normalize()
+    const rows = [
+      { o: 0.0, len: () => 0.42, n: 18, w: 0.2, dx: 0.06 },
+      { o: 0.3, len: () => 0.62, n: 15, w: 0.24, dx: 0.04 },
+      { o: 0.72, len: (s: number) => 1.05 + 0.75 * s, n: 12, w: 0.27, dx: 0.02 },
+    ]
+    const nrm = new THREE.Vector3(1, 0, 0)
+    for (const row of rows) {
+      for (let i = 0; i < row.n; i++) {
+        const sp = (i + 0.5) / row.n
+        const s = row === rows[2] ? 0.04 + sp * 0.96 : sp * 0.97
+        const T = top(s)
+        const d = dir(s)
+        const len = row.len(s) * (row === rows[0] ? 1 : 1 - 0.15 * Math.abs(sp - 0.5))
+        const c = T.clone().addScaledVector(d, row.o + len / 2)
+        c.x += row.dx + 0.01 * (i % 2)
+        // 本地：x = 寬、y = 長（沿 d）、z = 厚（朝 +x）
+        const u = d.clone()
+        const wv = new THREE.Vector3().crossVectors(u, nrm).normalize()
+        const n2 = new THREE.Vector3().crossVectors(wv, u).normalize()
+        const f = new THREE.SphereGeometry(1, 10, 6)
+        // 羽毛：尖端較窄（上寬下尖的卵形）
+        const pp = f.attributes.position
+        for (let j = 0; j < pp.count; j++) {
+          const yy = pp.getY(j)
+          const taper = 1 - 0.35 * Math.max(0, -yy)
+          pp.setX(j, pp.getX(j) * taper)
+        }
+        f.scale(row.w / 2, len / 2, 0.035)
+        // 羽軸：一條淺淺的脊
+        f.applyMatrix4(new THREE.Matrix4().makeBasis(wv, u.clone().negate(), n2.clone().negate()).setPosition(c)) // 行列式 +1（不鏡射，正面朝外）
+        feathers.push(f)
       }
     }
+    // 翅膀的底板（從上緣到飛羽的末端），兩面都畫，避免羽毛之間透光
+    const pos: number[] = []
+    const N = 16
+    const strip: [THREE.Vector3, THREE.Vector3][] = []
+    for (let i = 0; i <= N; i++) {
+      const s = i / N
+      const T = top(s)
+      const B = T.clone().addScaledVector(dir(s), 0.72 + (1.05 + 0.75 * s) * 0.82)
+      T.x -= 0.03
+      B.x -= 0.03
+      strip.push([T, B])
+    }
+    for (let i = 0; i < N; i++) {
+      const [a, b2] = strip[i]
+      const [c, d] = strip[i + 1]
+      for (const t of [
+        [a, b2, c],
+        [c, b2, d],
+        [a, c, b2],
+        [c, d, b2],
+      ])
+        for (const v of t) pos.push(v.x, v.y, v.z)
+    }
+    const plate = new THREE.BufferGeometry()
+    plate.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    plate.computeVertexNormals()
+    // 翅膀前緣的「肩」：一條圓潤的骨（覆羽之上）
+    const curve = new THREE.CatmullRomCurve3(Array.from({ length: 8 }, (_, i) => top(i / 7).add(new THREE.Vector3(0.04, 0.02, 0))))
+    const bone = new THREE.TubeGeometry(curve, 24, 0.07, 8, false)
+    return [...feathers, plate, bone]
   }
-  wing(-1)
-  wing(1)
-  // 第二對翅膀垂下遮身（賽 6:2；結 1:11——推測；王上沒有記載）
-  for (const s of [-1, 1]) g.push(new THREE.SphereGeometry(0.5, 10, 8).scale(0.25, 2.2, 0.6).translate(-0.35, 2.3, s * 0.45))
+  g.push(...wing(1), ...wing(-1))
   const m = merge(g)
-  m.scale(H / 4.7, H / 4.7, 1) // 模型頭頂約 4.7 m → 放大到 10 肘（翼展不變，翅尖碰牆）
+  m.scale(k, k, 1) // 高度依 10 肘縮放；翼展維持 5 肘（翅尖碰牆）
+  m.computeBoundingSphere()
   return m
 }
 
